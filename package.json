@@ -1,0 +1,116 @@
+{
+  "name": "maybeland-launcher",
+  "productName": "MaybeLand Launcher",
+  "version": "1.0.0",
+  "description": "Официальный лаунчер сервера MaybeLand",
+  "author": "MaybeLand",
+  "license": "MIT",
+  "main": "dist-electron/main/index.js",
+  "scripts": {
+    "dev": "vite",
+    "build:renderer": "vite build",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build": "npm run build:renderer && npm run build:main",
+    "test": "npm run build:main && node --test tests/*.test.mjs",
+    "pack:linux": "npm run build && electron-builder --linux AppImage",
+    "pack:linux:dir": "npm run build && electron-builder --linux --dir",
+    "pack:win": "npm run build && electron-builder --win nsis portable",
+    "pack:mac": "npm run build && electron-builder --mac dmg"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^5.3.1",
+    "@fontsource-variable/unbounded": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.2.6",
+    "@fontsource/tiny5": "^5.3.0",
+    "@xmcl/core": "^2.17.2",
+    "@xmcl/installer": "^6.4.3",
+    "@xmcl/user": "^4.4.2",
+    "adm-zip": "^0.6.1",
+    "lucide-react": "^0.469.0",
+    "node-unrar-js": "^2.0.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.7",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.10"
+  },
+  "build": {
+    "appId": "ru.maybeland.launcher",
+    "productName": "MaybeLand Launcher",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/node-unrar-js/dist/js/unrar.wasm"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "MaybeLand-Launcher-${version}-portable.exe"
+    },
+    "linux": {
+      "icon": "assets/icon.png",
+      "category": "Game",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "mac": {
+      "icon": "assets/icon.png",
+      "category": "public.app-category.games",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ]
+    }
+  },
+  "overrides": {
+    "@xmcl/unzip": "2.1.2"
+  }
+}
