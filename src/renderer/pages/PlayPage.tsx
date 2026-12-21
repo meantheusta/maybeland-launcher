@@ -1,17 +1,35 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FolderOpen, Package, Play, Square, Users } from 'lucide-react'
-import type { LauncherState, ProgressEvent } from '../../shared/types'
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Download,
+  FolderOpen,
+  Package,
+  Play,
+  RefreshCw,
+  Square,
+  Terminal,
+  Users,
+  X,
+} from 'lucide-react'
+import type { LauncherState, LaunchStage, ProgressEvent } from '../../shared/types'
 import { SafeHtml } from '../components/SafeHtml'
 
 interface PlayPageProps {
   state: LauncherState
   progress: ProgressEvent | null
+  runningStartedAt: number | null
   onSelectPack: (packId: string) => void
   onLaunch: (packId: string) => void
+  onUpdateAndLaunch: (packId: string) => void
   onKill: () => void
   onOpenPacks: () => void
+  onOpenConsole: () => void
   onOpenSiteLogin: () => void
+  onCopyDiagnostics: () => Promise<boolean>
+  onDismissCrash: () => void
 }
 
 function formatHours(sec?: number): string {
@@ -20,23 +38,87 @@ function formatHours(sec?: number): string {
   return hours >= 1 ? hours.toFixed(1) + ' ч' : Math.round(sec / 60) + ' мин'
 }
 
+function formatBytes(bytes?: number): string {
+  if (!bytes || bytes <= 0) return ''
+  const mb = bytes / (1024 * 1024)
+  return mb >= 1 ? mb.toFixed(1) + ' МБ' : Math.round(bytes / 1024) + ' КБ'
+}
+
+function formatElapsed(sec: number): string {
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = sec % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return h > 0 ? pad(h) + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s)
+}
+
+const PIPELINE_STEPS: { id: string; label: string; stages: LaunchStage[] }[] = [
+  { id: 'pack', label: 'Сборка', stages: ['download-pack', 'extract-pack'] },
+  { id: 'java', label: 'Java', stages: ['install-java'] },
+  { id: 'mc', label: 'Клиент', stages: ['install-minecraft', 'install-fabric'] },
+  { id: 'run', label: 'Запуск', stages: ['launching', 'running'] },
+]
+
+function stepIndexFor(stage: LaunchStage): number {
+  return PIPELINE_STEPS.findIndex((s) => s.stages.includes(stage))
+}
+
 export const PlayPage: React.FC<PlayPageProps> = ({
   state,
   progress,
+  runningStartedAt,
   onSelectPack,
   onLaunch,
+  onUpdateAndLaunch,
   onKill,
   onOpenPacks,
+  onOpenConsole,
   onOpenSiteLogin,
+  onCopyDiagnostics,
+  onDismissCrash,
 }) => {
-  const { settings, manifest, siteUser, status, news, runningPackId } = state
+  const { settings, manifest, installed, siteUser, status, news, runningPackId, lastCrash } = state
   const mcVersion = manifest?.mcVersion || '26.4'
+  const [diagCopied, setDiagCopied] = useState(false)
+  const [elapsedSec, setElapsedSec] = useState(0)
+
+  const isRunning = runningPackId !== null
+
+  useEffect(() => {
+    if (!isRunning || !runningStartedAt) {
+      setElapsedSec(0)
+      return
+    }
+    const update = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - runningStartedAt) / 1000)))
+    update()
+    const timer = window.setInterval(update, 1000)
+    return () => window.clearInterval(timer)
+  }, [isRunning, runningStartedAt])
 
   const packOptions = [
-    { id: 'vanilla-26.4', label: 'Ванилла ' + mcVersion },
-    { id: 'fabric-26.4', label: 'Fabric ' + mcVersion + ' (чистый)' },
-    ...(manifest?.packs || []).map((p) => ({ id: p.id, label: p.title })),
+    { id: 'vanilla-26.4', label: 'Ванилла ' + mcVersion, builtin: true },
+    { id: 'fabric-26.4', label: 'Fabric ' + mcVersion + ' (чистый)', builtin: true },
+    ...(manifest?.packs || []).map((p) => ({ id: p.id, label: p.title, builtin: false })),
   ]
+  if (settings.selectedPackId && !packOptions.some((o) => o.id === settings.selectedPackId)) {
+    const instFallback = installed[settings.selectedPackId]
+    packOptions.push({
+      id: settings.selectedPackId,
+      label: instFallback?.title || settings.selectedPackId,
+      builtin: false,
+    })
+  }
+
+  const selectedSitePack = manifest?.packs.find((p) => p.id === settings.selectedPackId)
+  const selectedInstalled = installed[settings.selectedPackId]
+  const isBuiltin =
+    settings.selectedPackId === 'vanilla-26.4' || settings.selectedPackId === 'fabric-26.4'
+  const mainFile = selectedSitePack?.files?.[0]
+  const needsUpdate = Boolean(
+    !isBuiltin && selectedInstalled && mainFile?.sha256 && selectedInstalled.sha256 !== mainFile.sha256
+  )
+  const needsInstall = !isBuiltin && !selectedInstalled && Boolean(selectedSitePack)
+  const offlineBlocked = !state.siteOnline && needsInstall
 
   const isBusy =
     progress !== null &&
@@ -44,11 +126,35 @@ export const PlayPage: React.FC<PlayPageProps> = ({
     progress.stage !== 'error' &&
     progress.stage !== 'running'
 
-  const isRunning = runningPackId !== null
+  const activeStep = progress ? stepIndexFor(progress.stage) : -1
+
+  const handleCopyDiag = async () => {
+    const ok = await onCopyDiagnostics()
+    if (ok) {
+      setDiagCopied(true)
+      window.setTimeout(() => setDiagCopied(false), 1800)
+    }
+  }
+
+  const handlePrimaryClick = () => {
+    if (needsUpdate) {
+      onUpdateAndLaunch(settings.selectedPackId)
+    } else {
+      onLaunch(settings.selectedPackId)
+    }
+  }
+
+  const ctaLabel = isBusy
+    ? 'Подготовка…'
+    : needsUpdate
+    ? 'Обновить и играть'
+    : needsInstall
+    ? 'Установить и играть'
+    : 'Играть'
 
   return (
     <div className="ml-play-page">
-      <section className="ml-launch-hero">
+      <section className={'ml-launch-hero' + (isRunning ? ' running' : '')}>
         <div className="ml-launch-top">
           <div className="ml-launch-meta">
             <div className="ml-chip-row">
@@ -58,11 +164,32 @@ export const PlayPage: React.FC<PlayPageProps> = ({
               </span>
               <span className={'ml-chip' + (status.online ? ' live' : '')}>
                 {status.serverAddress || 'maybe-land.ru'}
-                {status.online ? ' · ' + status.onlineCount + (status.maxPlayers ? '/' + status.maxPlayers : '') : ''}
+                {status.online
+                  ? ' · ' + status.onlineCount + (status.maxPlayers ? '/' + status.maxPlayers : '')
+                  : ' · недоступен'}
               </span>
+              {typeof status.tps === 'number' && status.online && (
+                <span className="ml-chip">{status.tps.toFixed(1)} TPS</span>
+              )}
+              {needsUpdate && <span className="badge warn">Доступно обновление</span>}
+              {isRunning && (
+                <span className="ml-chip live">В игре · {formatElapsed(elapsedSec)}</span>
+              )}
             </div>
 
             <div className="ml-pack-bar">
+              {selectedSitePack?.image && (
+                <img
+                  className="ml-pack-thumb"
+                  src={selectedSitePack.image}
+                  alt={selectedSitePack.title}
+                  width={38}
+                  height={38}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                  }}
+                />
+              )}
               <select
                 className="ml-pack-select"
                 value={settings.selectedPackId}
@@ -80,7 +207,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                 type="button"
                 className="btn sm"
                 onClick={onOpenPacks}
-                title="Управление сборками"
+                title="Управление сборками и модами"
               >
                 <Package size={14} />
                 <span>Сборки</span>
@@ -94,10 +221,19 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                 <FolderOpen size={14} />
                 <span>Папка</span>
               </button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={onOpenConsole}
+                title="Открыть консоль и логи"
+              >
+                <Terminal size={14} />
+                <span>Логи</span>
+              </button>
             </div>
           </div>
 
-          <div>
+          <div className="ml-launch-cta-wrap">
             {isRunning ? (
               <button type="button" className="ml-launch-cta stop" onClick={onKill}>
                 <Square size={15} fill="currentColor" />
@@ -107,27 +243,106 @@ export const PlayPage: React.FC<PlayPageProps> = ({
               <button
                 type="button"
                 className="ml-launch-cta"
-                disabled={isBusy}
-                onClick={() => onLaunch(settings.selectedPackId)}
+                disabled={isBusy || offlineBlocked}
+                title={offlineBlocked ? 'Нужен интернет для первой установки сборки' : undefined}
+                onClick={handlePrimaryClick}
               >
-                <Play size={16} fill="currentColor" />
-                <span>{isBusy ? 'Подготовка…' : 'Играть'}</span>
+                {isBusy ? (
+                  <RefreshCw size={16} className="ml-spin" />
+                ) : needsUpdate || needsInstall ? (
+                  <Download size={16} />
+                ) : (
+                  <Play size={16} fill="currentColor" />
+                )}
+                <span>{offlineBlocked ? 'Нужна сеть' : ctaLabel}</span>
               </button>
             )}
           </div>
         </div>
 
-        {progress && progress.stage !== 'idle' && (
-          <div className="ml-progress-block">
-            <div className="row between" style={{ fontSize: '0.8rem' }}>
+        {progress && progress.stage !== 'idle' && progress.stage !== 'running' && (
+          <div className="ml-progress-block" role="status" aria-live="polite">
+            {progress.stage !== 'error' && activeStep >= 0 && (
+              <div className="ml-pipeline" aria-label="Этапы запуска">
+                {PIPELINE_STEPS.map((step, i) => (
+                  <span
+                    key={step.id}
+                    className={
+                      'ml-pipeline-step' +
+                      (i < activeStep ? ' done' : i === activeStep ? ' active' : '')
+                    }
+                  >
+                    <span className="ml-pipeline-num">{i + 1}</span>
+                    <span>{step.label}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="row between" style={{ fontSize: '0.8rem', gap: 10 }}>
               <span>{progress.message}</span>
-              {typeof progress.percent === 'number' && <span className="mono">{progress.percent}%</span>}
+              <span className="mono dim" style={{ flexShrink: 0 }}>
+                {progress.current && progress.total
+                  ? formatBytes(progress.current) + ' / ' + formatBytes(progress.total) + ' · '
+                  : ''}
+                {typeof progress.percent === 'number' ? progress.percent + '%' : ''}
+              </span>
             </div>
             <div className="ml-progress-track">
               <div
-                className={'ml-progress-fill' + (progress.stage === 'error' ? ' error' : '')}
+                className={
+                  'ml-progress-fill' +
+                  (progress.stage === 'error'
+                    ? ' error'
+                    : typeof progress.percent !== 'number'
+                    ? ' indeterminate'
+                    : '')
+                }
                 style={{ width: (progress.percent ?? 100) + '%' }}
               />
+            </div>
+          </div>
+        )}
+
+        {lastCrash && !isRunning && !isBusy && (
+          <div className="ml-crash-box" role="alert">
+            <div className="ml-crash-head">
+              <span className="row" style={{ gap: 8 }}>
+                <AlertTriangle size={15} />
+                <strong>Игра завершилась с ошибкой</strong>
+                {lastCrash.exitCode !== null && (
+                  <span className="mono dim" style={{ fontSize: '0.75rem' }}>
+                    код {lastCrash.exitCode}
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                className="ml-icon-btn"
+                onClick={onDismissCrash}
+                title="Скрыть"
+                aria-label="Скрыть сообщение об ошибке"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <div className="ml-crash-summary">{lastCrash.summary}</div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" className="btn sm" onClick={() => void handleCopyDiag()}>
+                {diagCopied ? <Check size={13} /> : <Copy size={13} />}
+                <span>{diagCopied ? 'Диагностика скопирована' : 'Скопировать диагностику'}</span>
+              </button>
+              <button type="button" className="btn sm" onClick={onOpenConsole}>
+                <Terminal size={13} />
+                <span>Открыть консоль</span>
+              </button>
+              <button
+                type="button"
+                className="btn go sm"
+                onClick={() => onLaunch(settings.selectedPackId)}
+              >
+                <RefreshCw size={13} />
+                <span>Повторить запуск</span>
+              </button>
             </div>
           </div>
         )}
@@ -148,7 +363,11 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                 <article key={item.id} className="ml-news-entry">
                   <div className="ml-news-entry-head">
                     <h3 className="ml-news-entry-title">{item.title}</h3>
-                    <span className="ml-news-entry-date">{new Date(item.createdAt > 1e12 ? item.createdAt : item.createdAt * 1000).toLocaleDateString('ru-RU')}</span>
+                    <span className="ml-news-entry-date">
+                      {new Date(
+                        item.createdAt > 1e12 ? item.createdAt : item.createdAt * 1000
+                      ).toLocaleDateString('ru-RU')}
+                    </span>
                   </div>
                   <div className="ml-news-entry-body">
                     <SafeHtml html={item.body} />
@@ -158,7 +377,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
             </div>
           ) : (
             <div className="dim" style={{ fontSize: '0.86rem' }}>
-              Новостей пока нет.
+              {state.siteOnline ? 'Новостей пока нет.' : 'Нет связи с сайтом — новости недоступны.'}
             </div>
           )}
         </section>
@@ -172,9 +391,11 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
             {siteUser ? (
               <>
-                <div className="ml-account-row">
+                <Link to="/profile" className="ml-account-row ml-account-link">
                   <img
                     className="ml-head-avatar"
+                    width={38}
+                    height={38}
                     style={{ width: 38, height: 38 }}
                     src={'/heads/' + encodeURIComponent(siteUser.nickname) + '.png'}
                     alt={siteUser.nickname}
@@ -187,11 +408,13 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                       {siteUser.clan?.name || (siteUser.stats?.online ? 'На сервере' : 'MaybeLand')}
                     </div>
                   </div>
-                </div>
+                </Link>
 
                 <div className="ml-stats-strip">
                   <div className="ml-stat-cell">
-                    <div className="ml-stat-val">{formatHours(siteUser.stats?.totalPlayTimeSeconds)}</div>
+                    <div className="ml-stat-val">
+                      {formatHours(siteUser.stats?.totalPlayTimeSeconds)}
+                    </div>
                     <div className="ml-stat-lbl">В игре</div>
                   </div>
                   <div className="ml-stat-cell">
@@ -220,12 +443,16 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
           <section className="ml-rail-box">
             <div className="row between">
-              <span className="ml-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span
+                className="ml-section-title"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
                 <Users size={14} />
                 <span>Онлайн</span>
               </span>
               <span className="mono dim" style={{ fontSize: '0.8rem' }}>
                 {status.onlineCount}
+                {status.maxPlayers ? '/' + status.maxPlayers : ''}
               </span>
             </div>
 
@@ -241,10 +468,17 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                       <img
                         src={'/heads/' + encodeURIComponent(p.nickname) + '.png'}
                         alt={p.nickname}
+                        width={20}
+                        height={20}
+                        loading="lazy"
                       />
                       <span>{p.nickname}</span>
                     </span>
-                    {p.dimensionId && <span className="mono dim" style={{ fontSize: '0.7rem' }}>{p.dimensionId.replace('minecraft:', '')}</span>}
+                    {p.dimensionId && (
+                      <span className="mono dim" style={{ fontSize: '0.7rem' }}>
+                        {p.dimensionId.replace('minecraft:', '')}
+                      </span>
+                    )}
                   </Link>
                 ))}
               </div>

@@ -144,6 +144,9 @@ export const App: React.FC = () => {
   const [msPrompt, setMsPrompt] = useState<DeviceCodePrompt | null>(null)
   const [msError, setMsError] = useState('')
   const [updateState, setUpdateState] = useState<UpdateState | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [bannerDiagCopied, setBannerDiagCopied] = useState(false)
+  const [runningStartedAt, setRunningStartedAt] = useState<number | null>(null)
 
   useEffect(() => {
     void window.maybeland.getState().then((s) => setState(s))
@@ -152,6 +155,7 @@ export const App: React.FC = () => {
     const offProg = window.maybeland.onProgress((ev) => {
       setProgress(ev.stage === 'idle' ? null : ev)
       if (ev.stage === 'error') setErrorBanner(ev.message)
+      else if (ev.stage === 'running' || ev.stage === 'idle') setErrorBanner(null)
     })
     const offCon = window.maybeland.onConsole((line) => {
       setLogs((prev) => (prev.length > 1500 ? [...prev.slice(-1200), line] : [...prev, line]))
@@ -178,6 +182,15 @@ export const App: React.FC = () => {
       offNav()
     }
   }, [navigate])
+
+  // Фиксируем время старта игры на уровне App, чтобы таймер не сбрасывался при переключении вкладок
+  useEffect(() => {
+    if (state?.runningPackId) {
+      setRunningStartedAt((prev) => prev ?? Date.now())
+    } else {
+      setRunningStartedAt(null)
+    }
+  }, [state?.runningPackId])
 
   // Первый запуск открывает вкладку «Играть»
   useEffect(() => {
@@ -275,15 +288,52 @@ export const App: React.FC = () => {
     if (!res.ok && res.error) setErrorBanner(res.error)
   }, [])
 
+  const handleUpdateAndLaunch = useCallback(async (packId: string) => {
+    setErrorBanner(null)
+    const inst = await window.maybeland.packInstall(packId)
+    if (!inst.ok) {
+      if (inst.error) setErrorBanner(inst.error)
+      return
+    }
+    const res = await window.maybeland.gameLaunch(packId)
+    if (!res.ok && res.error) setErrorBanner(res.error)
+  }, [])
+
+  const handleCopyDiagnostics = useCallback(async (): Promise<boolean> => {
+    try {
+      const report = await window.maybeland.buildDiagnostics(logs)
+      await navigator.clipboard.writeText(report)
+      return true
+    } catch {
+      return false
+    }
+  }, [logs])
+
   const handleSiteLogout = useCallback(async () => {
     await window.maybeland.siteLogout()
     await session.refresh()
   }, [session])
 
-  const handleRefreshAll = useCallback(() => {
-    void window.maybeland.refreshSite()
-    void session.refresh()
+  const handleRefreshAll = useCallback(async () => {
+    setRefreshing(true)
+    try {
+      await Promise.all([window.maybeland.refreshSite(), session.refresh()])
+    } finally {
+      window.setTimeout(() => setRefreshing(false), 350)
+    }
   }, [session])
+
+  // Горячие клавиши: F5 — обновить данные сервера
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'F5') {
+        e.preventDefault()
+        void handleRefreshAll()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [handleRefreshAll])
 
   if (!state) {
     return (
@@ -309,7 +359,8 @@ export const App: React.FC = () => {
           onToggleTheme={() =>
             saveSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' })
           }
-          onRefresh={handleRefreshAll}
+          refreshing={refreshing}
+          onRefresh={() => void handleRefreshAll()}
         />
 
         <div className="ml-body">
@@ -317,6 +368,7 @@ export const App: React.FC = () => {
             state={state}
             progress={progress}
             onLaunch={(packId) => void handleLaunch(packId)}
+            onUpdateAndLaunch={(packId) => void handleUpdateAndLaunch(packId)}
             onKill={() => void window.maybeland.gameKill()}
             onAuthMode={(mode: AuthMode) => saveSettings({ authMode: mode })}
             onOfflineNick={(offlineNickname: string) => saveSettings({ offlineNickname })}
@@ -328,12 +380,40 @@ export const App: React.FC = () => {
           />
 
           <main className={'ml-main' + (isWideRoute ? ' flush' : '')}>
-            {errorBanner && (
-              <div className="ml-error-banner">
-                <span>{errorBanner}</span>
-                <button className="btn sm quiet" onClick={() => setErrorBanner(null)}>
-                  Скрыть
-                </button>
+            {errorBanner &&
+              !(location.pathname === '/play' && state.lastCrash && state.lastCrash.summary === errorBanner) && (
+              <div className="ml-error-banner" role="alert">
+                <span className="ml-error-banner-text">{errorBanner}</span>
+                <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      void handleCopyDiagnostics().then((ok) => {
+                        if (ok) {
+                          setBannerDiagCopied(true)
+                          window.setTimeout(() => setBannerDiagCopied(false), 1600)
+                        }
+                      })
+                    }}
+                  >
+                    {bannerDiagCopied ? 'Скопировано' : 'Диагностика'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => navigate('/console')}
+                  >
+                    Консоль
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm quiet"
+                    onClick={() => setErrorBanner(null)}
+                  >
+                    Скрыть
+                  </button>
+                </div>
               </div>
             )}
 
@@ -346,11 +426,19 @@ export const App: React.FC = () => {
                     <PlayPage
                       state={state}
                       progress={progress}
+                      runningStartedAt={runningStartedAt}
                       onSelectPack={(selectedPackId) => saveSettings({ selectedPackId })}
                       onLaunch={(packId) => void handleLaunch(packId)}
+                      onUpdateAndLaunch={(packId) => void handleUpdateAndLaunch(packId)}
                       onKill={() => void window.maybeland.gameKill()}
                       onOpenPacks={() => navigate('/packs')}
+                      onOpenConsole={() => navigate('/console')}
                       onOpenSiteLogin={() => navigate('/login')}
+                      onCopyDiagnostics={handleCopyDiagnostics}
+                      onDismissCrash={() => {
+                        setErrorBanner(null)
+                        void window.maybeland.clearLastCrash()
+                      }}
                     />
                   }
                 />
@@ -360,7 +448,9 @@ export const App: React.FC = () => {
                     <PacksPage
                       state={state}
                       progress={progress}
+                      onSelectPack={(selectedPackId) => saveSettings({ selectedPackId })}
                       onInstall={handleInstallPack}
+                      onUpdateAndLaunch={(packId) => void handleUpdateAndLaunch(packId)}
                       onDelete={async (packId) => { await window.maybeland.packDelete(packId) }}
                       onLaunch={(packId) => void handleLaunch(packId)}
                     />
@@ -374,6 +464,7 @@ export const App: React.FC = () => {
                       running={state.runningPackId !== null}
                       onClear={() => setLogs([])}
                       onKill={() => void window.maybeland.gameKill()}
+                      onCopyDiagnostics={handleCopyDiagnostics}
                     />
                   }
                 />
@@ -384,6 +475,9 @@ export const App: React.FC = () => {
                       state={state}
                       onSave={saveSettings}
                       onDetectJava={() => void window.maybeland.detectJava()}
+                      onOpenMsLogin={() => void openMsLogin()}
+                      onMsLogout={() => void window.maybeland.msLogout()}
+                      onCopyDiagnostics={handleCopyDiagnostics}
                       updateState={updateState}
                       onCheckUpdates={() => void window.maybeland.checkUpdates().then((u) => setUpdateState(u))}
                       onInstallUpdate={() => void window.maybeland.installUpdate()}
@@ -392,7 +486,8 @@ export const App: React.FC = () => {
                 />
 
                 {/* Полный 1:1 функционал пользовательских страниц сайта */}
-                <Route index element={<SiteHomePage />} />
+                <Route index element={<Navigate to="/play" replace />} />
+                <Route path="home" element={<SiteHomePage />} />
 
                 {/* Проект */}
                 <Route path="about" element={<AboutPage />} />

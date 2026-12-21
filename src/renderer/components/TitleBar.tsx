@@ -9,6 +9,7 @@ interface TitleBarProps {
   status: ServerStatus
   siteOnline: boolean
   onToggleTheme: () => void
+  refreshing?: boolean
   onRefresh: () => void
 }
 
@@ -17,6 +18,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   status,
   siteOnline,
   onToggleTheme,
+  refreshing,
   onRefresh,
 }) => {
   const [copied, setCopied] = useState(false)
@@ -40,7 +42,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         <div className="ml-server-chip ml-no-drag">
           <div
             className="ml-server-chip-status"
-            title={siteOnline ? 'Сервер онлайн' : 'Автономный режим'}
+            title={siteOnline && status.online ? 'Сервер онлайн' + (typeof status.tps === 'number' ? ' · ' + status.tps.toFixed(1) + ' TPS' : '') : siteOnline ? 'Игровой сервер недоступен' : 'Автономный режим'}
           >
             <span className={'ml-status-dot ' + (siteOnline && status.online ? 'on' : '')} />
             {siteOnline ? (
@@ -74,7 +76,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           title="Обновить данные"
           aria-label="Обновить данные"
         >
-          <RefreshCw size={14} />
+          <RefreshCw size={14} className={refreshing ? 'ml-spin' : ''} />
         </button>
         <button
           type="button"

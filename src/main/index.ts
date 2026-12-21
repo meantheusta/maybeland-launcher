@@ -2,9 +2,10 @@ import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
 import type {
   ConsoleLine,
+  CrashInfo,
   LauncherSettings,
   LauncherState,
   ProgressEvent,
@@ -18,6 +19,7 @@ import {
   resolveOfflineNickname,
   startMicrosoftDeviceCode,
 } from './auth'
+import { buildDiagnosticReport, diagnoseCrash, humanizeLauncherError } from './diagnostics'
 import { ensureJava, findBestJava, type DetectedJava } from './java'
 import {
   deleteInstance,
@@ -84,6 +86,10 @@ let siteApi: SiteApiClient
 let updater: LauncherUpdater
 let activeProc: ChildProcess | null = null
 let runningPackId: string | null = null
+let isLaunching = false
+let userKilled = false
+let lastCrash: CrashInfo | null = null
+let recentLogTail: string[] = []
 let msAuthAbort: AbortController | null = null
 let siteOnline = false
 let detectedJava: DetectedJava | null = null
@@ -319,6 +325,7 @@ function buildState(): LauncherState {
     dataDir: store.dataDir,
     systemMemoryMb: Math.round(os.totalmem() / 1024 / 1024),
     detectedJava,
+    lastCrash,
   }
 }
 
@@ -556,7 +563,7 @@ function registerIpc(): void {
       sendToRenderer('launcher:state', state)
       return { ok: true, state }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
+      const msg = humanizeLauncherError(err)
       sendToRenderer('launcher:progress', { stage: 'error', packId, message: msg })
       return { ok: false, error: msg }
     }
@@ -592,10 +599,57 @@ function registerIpc(): void {
     return detectedJava
   })
 
+  ipcMain.handle('java:pick', async () => {
+    if (!mainWindow) return null
+    const filters = process.platform === 'win32'
+      ? [{ name: 'Java Executable', extensions: ['exe'] }]
+      : [{ name: 'All Files', extensions: ['*'] }]
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Выберите исполняемый файл Java (javaw.exe / java)',
+      properties: ['openFile'],
+      filters,
+    })
+    if (res.canceled || !res.filePaths[0]) return null
+    return res.filePaths[0]
+  })
+
+  ipcMain.handle('shell:openDataDir', async () => {
+    fs.mkdirSync(store.dataDir, { recursive: true })
+    await shell.openPath(store.dataDir)
+  })
+
+  ipcMain.handle('pack:openModsFolder', async (_e, packId: string) => {
+    const dir = path.join(store.getInstanceDir(packId), 'mods')
+    fs.mkdirSync(dir, { recursive: true })
+    await shell.openPath(dir)
+  })
+
+  ipcMain.handle('diagnostics:build', (_e, logs: ConsoleLine[]) => {
+    return buildDiagnosticReport({
+      appVersion: app.getVersion(),
+      state: buildState(),
+      logs: Array.isArray(logs) ? logs : [],
+    })
+  })
+
+  ipcMain.handle('game:clearCrash', () => {
+    lastCrash = null
+    const state = buildState()
+    sendToRenderer('launcher:state', state)
+    return state
+  })
+
   ipcMain.handle('game:launch', async (_e, packId: string) => {
+    if (isLaunching) {
+      return { ok: false, error: 'Запуск уже выполняется — дождитесь завершения подготовки' }
+    }
     if (activeProc && !activeProc.killed) {
       return { ok: false, error: 'Игра уже запущена' }
     }
+    isLaunching = true
+    userKilled = false
+    lastCrash = null
+    recentLogTail = []
     const settings = store.getSettings()
     const cache = store.getCache()
     const manifest = cache.manifest
@@ -606,7 +660,13 @@ function registerIpc(): void {
     const installed = store.getInstalled()[packId]
 
     const emitProgress = (ev: ProgressEvent) => sendToRenderer('launcher:progress', ev)
-    const emitConsole = (line: ConsoleLine) => sendToRenderer('launcher:console', line)
+    const emitConsole = (line: ConsoleLine) => {
+      if (line.text) {
+        recentLogTail.push(line.text)
+        if (recentLogTail.length > 50) recentLogTail = recentLogTail.slice(-50)
+      }
+      sendToRenderer('launcher:console', line)
+    }
 
     try {
       if (!isBuiltinPack(packId) && !installed) {
@@ -674,10 +734,23 @@ function registerIpc(): void {
         profile,
         onProgress: emitProgress,
         onConsole: emitConsole,
-        onExit: () => {
+        onExit: (code) => {
           activeProc = null
           runningPackId = null
-          emitProgress({ stage: 'idle', packId, message: 'Готово' })
+          const wasUserKilled = userKilled
+          userKilled = false
+          if (!wasUserKilled && code !== null && code !== 0) {
+            const summary = diagnoseCrash(code, recentLogTail)
+            lastCrash = {
+              packId,
+              exitCode: code,
+              timestamp: Date.now(),
+              summary,
+            }
+            emitProgress({ stage: 'error', packId, message: summary })
+          } else {
+            emitProgress({ stage: 'idle', packId, message: 'Готово' })
+          }
           sendToRenderer('launcher:state', buildState())
         },
       })
@@ -686,17 +759,28 @@ function registerIpc(): void {
     } catch (err) {
       activeProc = null
       runningPackId = null
-      const msg = err instanceof Error ? err.message : String(err)
+      const msg = humanizeLauncherError(err)
       emitProgress({ stage: 'error', packId, message: msg })
       emitConsole({ ts: Date.now(), stream: 'stderr', text: 'Ошибка запуска: ' + msg })
       sendToRenderer('launcher:state', buildState())
       return { ok: false, error: msg }
+    } finally {
+      isLaunching = false
     }
   })
 
   ipcMain.handle('game:kill', () => {
     if (activeProc && !activeProc.killed) {
-      activeProc.kill('SIGTERM')
+      userKilled = true
+      const proc = activeProc
+      proc.kill('SIGTERM')
+      setTimeout(() => {
+        if (proc && !proc.killed && activeProc === proc) {
+          try {
+            proc.kill('SIGKILL')
+          } catch {}
+        }
+      }, 4000)
     }
   })
 

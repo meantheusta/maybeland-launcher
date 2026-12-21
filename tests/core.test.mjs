@@ -257,3 +257,28 @@ test('resolveInternalNavigationRoute: routes map.maybe-land.ru to /map?target=..
   assert.equal(resolveInternalNavigationRoute('https://maybe-land.ru/uploads/test.zip'), null)
   assert.equal(resolveInternalNavigationRoute('https://example.com/foo'), null)
 })
+
+test('diagnostics: redactSensitive strips Bearer tokens, accessToken, and session cookies', async () => {
+  const { redactSensitive } = await import('../dist-electron/main/diagnostics.js')
+  const raw = 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secret --accessToken abc123 ml_session=topsecret; path=/'
+  const out = redactSensitive(raw)
+  assert.ok(!out.includes('eyJhbGciOiJIUzI1NiJ9.secret'))
+  assert.ok(!out.includes('abc123'))
+  assert.ok(!out.includes('topsecret'))
+  assert.ok(out.includes('[REDACTED]'))
+})
+
+test('diagnostics: humanizeLauncherError translates network, disk, busy, and auth errors to Russian', async () => {
+  const { humanizeLauncherError } = await import('../dist-electron/main/diagnostics.js')
+  assert.match(humanizeLauncherError(new Error('getaddrinfo ENOTFOUND maybe-land.ru')), /Нет соединения/i)
+  assert.match(humanizeLauncherError(new Error('ENOSPC: no space left on device')), /места на диске/i)
+  assert.match(humanizeLauncherError(new Error('EBUSY: resource busy or locked')), /занят другим процессом/i)
+  assert.match(humanizeLauncherError(new Error('HTTP 401 Unauthorized')), /Сессия авторизации истекла/i)
+})
+
+test('diagnostics: diagnoseCrash detects OOM, Java version, and mod conflicts', async () => {
+  const { diagnoseCrash } = await import('../dist-electron/main/diagnostics.js')
+  assert.match(diagnoseCrash(1, ['java.lang.OutOfMemoryError: Java heap space']), /оперативной памяти/i)
+  assert.match(diagnoseCrash(1, ['UnsupportedClassVersionError: compiled by a more recent version']), /Java/i)
+  assert.match(diagnoseCrash(1, ['net.fabricmc.loader.impl.discovery.ModResolutionException']), /Конфликт модов/i)
+})

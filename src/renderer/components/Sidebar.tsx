@@ -42,6 +42,7 @@ interface SidebarProps {
   state: LauncherState
   progress: ProgressEvent | null
   onLaunch: (packId: string) => void
+  onUpdateAndLaunch: (packId: string) => void
   onKill: () => void
   onAuthMode: (mode: AuthMode) => void
   onOfflineNick: (nick: string) => void
@@ -60,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   state,
   progress,
   onLaunch,
+  onUpdateAndLaunch,
   onKill,
   onAuthMode,
   onOfflineNick,
@@ -72,7 +74,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navigate = useNavigate()
   const session = useSession()
   const voice = useVoiceSession()
-  const { settings, msAccount, manifest, runningPackId } = state
+  const { settings, msAccount, manifest, installed, runningPackId } = state
+  const selectedSitePack = manifest?.packs.find((p) => p.id === settings.selectedPackId)
+  const selectedInstalled = installed[settings.selectedPackId]
+  const dockNeedsUpdate = Boolean(
+    selectedSitePack?.files?.[0]?.sha256 &&
+      selectedInstalled &&
+      selectedInstalled.sha256 !== selectedSitePack.files[0].sha256
+  )
   const siteUser = session.user || state.siteUser
   const unread = session.unread || {}
 
@@ -126,12 +135,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               className="ml-play-dock-btn"
               disabled={isBusy}
-              onClick={() => onLaunch(settings.selectedPackId)}
-              title={'Запустить: ' + selectedPackTitle}
+              onClick={() =>
+                dockNeedsUpdate
+                  ? onUpdateAndLaunch(settings.selectedPackId)
+                  : onLaunch(settings.selectedPackId)
+              }
+              title={(dockNeedsUpdate ? 'Обновить и запустить: ' : 'Запустить: ') + selectedPackTitle}
             >
               <span className="ml-play-dock-left">
                 <Play size={14} fill="currentColor" />
-                <span>{isBusy ? 'Запуск…' : 'Играть'}</span>
+                <span>{isBusy ? 'Запуск…' : dockNeedsUpdate ? 'Обновить' : 'Играть'}</span>
               </span>
               <span className="ml-play-dock-pack">{selectedPackTitle}</span>
             </button>
@@ -147,7 +160,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        {progress && progress.stage !== 'idle' && (
+        {progress && progress.stage !== 'idle' && progress.stage !== 'running' && (
           <div className="ml-dock-progress">
             <div className="ml-dock-progress-meta">
               <span>{progress.message}</span>
@@ -362,6 +375,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   className="ml-icon-btn danger"
                   title="Выйти из Microsoft"
+                  aria-label="Выйти из Microsoft"
                   onClick={onMsLogout}
                 >
                   <LogOut size={13} />
@@ -385,11 +399,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
               ) : (
                 <input
-                  className="ml-nick-input"
+                  className={
+                    'ml-nick-input' +
+                    (settings.offlineNickname && !/^[A-Za-z0-9_]{3,16}$/.test(settings.offlineNickname)
+                      ? ' invalid'
+                      : '')
+                  }
                   value={settings.offlineNickname}
                   maxLength={16}
                   spellCheck={false}
-                  placeholder="Никнейм"
+                  placeholder="Никнейм…"
+                  aria-label="Игровой никнейм"
+                  title="Латиница, цифры и _ (3–16 символов)"
                   onChange={(e) => onOfflineNick(e.target.value)}
                 />
               )}
@@ -400,28 +421,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="ml-foot-section">
           {siteUser ? (
             <div className="ml-account-row">
-              <img
-                className="ml-head-avatar"
-                src={headUrl(siteUser.nickname)}
-                alt={siteUser.nickname}
-                style={{ cursor: 'pointer' }}
-                onClick={() => navigate('/profile')}
-              />
-              <div
-                className="ml-account-meta"
-                style={{ cursor: 'pointer' }}
-                onClick={() => navigate('/profile')}
-              >
-                <div className="ml-account-name">{siteUser.nickname}</div>
-                <div className="ml-account-sub">
-                  {siteUser.clan?.name ? siteUser.clan.name + ' · ' : ''}
-                  {siteUser.approved ? 'MaybeLand' : 'Заявка'}
+              <NavLink to="/profile" className="ml-account-row ml-account-link" style={{ flex: 1, minWidth: 0 }}>
+                <img
+                  className="ml-head-avatar"
+                  width={28}
+                  height={28}
+                  src={headUrl(siteUser.nickname)}
+                  alt={siteUser.nickname}
+                />
+                <div className="ml-account-meta">
+                  <div className="ml-account-name">{siteUser.nickname}</div>
+                  <div className="ml-account-sub">
+                    {siteUser.clan?.name ? siteUser.clan.name + ' · ' : ''}
+                    {siteUser.approved ? 'MaybeLand' : 'Заявка'}
+                  </div>
                 </div>
-              </div>
+              </NavLink>
               <button
                 type="button"
                 className="ml-icon-btn"
                 title="Безопасность (2FA, Passkeys)"
+                aria-label="Безопасность"
                 onClick={() => navigate('/security')}
               >
                 <KeyRound size={13} />
@@ -430,6 +450,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 type="button"
                 className="ml-icon-btn danger"
                 title="Выйти из аккаунта"
+                aria-label="Выйти из аккаунта"
                 onClick={onSiteLogout}
               >
                 <LogOut size={13} />

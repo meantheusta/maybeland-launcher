@@ -165,6 +165,13 @@ export interface ConsoleLine {
   text: string
 }
 
+export interface CrashInfo {
+  packId: string
+  exitCode: number | null
+  timestamp: number
+  summary: string
+}
+
 export interface LauncherState {
   settings: LauncherSettings
   siteUser: SiteUser | null
@@ -178,6 +185,7 @@ export interface LauncherState {
   dataDir: string
   systemMemoryMb: number
   detectedJava: { path: string; major: number; version: string } | null
+  lastCrash?: CrashInfo | null
 }
 
 export type UpdateStatus =

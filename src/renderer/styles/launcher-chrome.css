@@ -99,21 +99,6 @@ body,
   color: var(--diamond);
 }
 
-.ml-brand-admin {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  margin-left: 2px;
-  border-radius: 4px;
-  font-family: var(--mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  background: rgba(255, 90, 79, 0.16);
-  color: var(--redstone);
-  border: 1px solid rgba(255, 90, 79, 0.35);
-}
-
 /* Unified server pill (status + copyable address) */
 .ml-server-chip {
   display: inline-flex;
@@ -413,11 +398,6 @@ body,
   color: var(--faint);
 }
 
-.ml-nav-group.admin-group .ml-nav-label {
-  color: var(--redstone);
-  opacity: 0.85;
-}
-
 .ml-nav-item {
   display: flex;
   align-items: center;
@@ -458,14 +438,6 @@ body,
 .ml-nav-item.active svg {
   color: var(--diamond);
   opacity: 1;
-}
-
-.ml-nav-group.admin-group .ml-nav-item.active {
-  background: rgba(255, 90, 79, 0.12);
-}
-
-.ml-nav-group.admin-group .ml-nav-item.active svg {
-  color: var(--redstone);
 }
 
 .ml-nav-badge {
@@ -1453,4 +1425,415 @@ body,
 .ml-main.flush .chat-shell {
   height: 100%;
   min-height: 0;
+}
+
+/* ---------- Upgrade: Motion, Pipeline, Crash, Packs, Console, RAM, Responsive ---------- */
+@keyframes ml-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ml-spin {
+  animation: ml-spin 0.85s linear infinite;
+}
+
+@keyframes ml-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+.ml-progress-track {
+  overflow: hidden;
+}
+
+.ml-progress-fill.indeterminate {
+  width: 38% !important;
+  animation: ml-indeterminate 1.2s ease-in-out infinite;
+}
+
+.ml-launch-hero.running {
+  border-color: rgba(138, 212, 90, 0.45);
+}
+
+.ml-launch-cta-wrap {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ml-pack-thumb {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border: 1px solid var(--line-strong);
+  background: var(--slot);
+  flex-shrink: 0;
+}
+
+.ml-pipeline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+}
+
+.ml-pipeline-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-family: var(--mono);
+  color: var(--faint);
+  transition: color 140ms ease;
+}
+
+.ml-pipeline-num {
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  font-size: 0.68rem;
+  background: var(--slot);
+}
+
+.ml-pipeline-step.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ml-pipeline-step.active .ml-pipeline-num {
+  border-color: var(--diamond);
+  color: var(--diamond);
+  background: rgba(138, 212, 90, 0.12);
+}
+
+.ml-pipeline-step.done {
+  color: var(--diamond);
+}
+
+.ml-pipeline-step.done .ml-pipeline-num {
+  border-color: var(--diamond);
+  background: var(--diamond);
+  color: var(--ink);
+}
+
+.ml-crash-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 90, 79, 0.45);
+  background: rgba(255, 90, 79, 0.08);
+}
+
+.ml-crash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--redstone);
+  font-size: 0.86rem;
+}
+
+.ml-crash-summary {
+  font-size: 0.84rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.ml-error-banner-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.ml-account-link {
+  text-decoration: none;
+  color: inherit;
+  padding: 4px;
+  margin: -4px;
+  transition: background 120ms ease;
+}
+
+.ml-account-link:hover {
+  background: var(--panel-2);
+  text-decoration: none;
+}
+
+.ml-pack-cover {
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--slot);
+  margin-bottom: 4px;
+}
+
+.ml-pack-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ml-confirm-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ml-modal-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ml-search-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 160px;
+  padding: 0 8px;
+  height: 32px;
+  background: var(--slot);
+  border: 1px solid var(--line-strong);
+  color: var(--dim);
+}
+
+.ml-search-input-wrap.compact {
+  flex: 0 1 190px;
+  min-width: 130px;
+  height: 28px;
+}
+
+.ml-search-input-wrap:focus-within {
+  border-color: var(--diamond);
+  color: var(--text);
+}
+
+.ml-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-family: var(--font);
+}
+
+.ml-mods-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 380px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.ml-mod-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ml-console-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ml-console-ts {
+  color: var(--faint);
+  margin-right: 8px;
+  user-select: none;
+}
+
+.ml-console-jump {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.ml-console-jump:hover {
+  border-color: var(--diamond);
+  color: var(--diamond);
+}
+
+.ml-ram-bar {
+  width: 100%;
+  height: 6px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.ml-ram-bar-fill {
+  height: 100%;
+  background: var(--diamond);
+  transition: width 120ms ease, background 120ms ease;
+}
+
+.ml-ram-bar-fill.warn {
+  background: var(--gold);
+}
+
+.ml-settings-warn {
+  font-size: 0.78rem;
+  color: var(--gold);
+  line-height: 1.4;
+}
+
+.ml-dim-row {
+  opacity: 0.55;
+}
+
+.ml-nick-input.invalid {
+  border-color: var(--redstone);
+}
+
+.ml-nick-locked-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .ml-sidebar {
+    width: 210px;
+  }
+  .ml-launch-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ml-launch-cta-wrap .ml-launch-cta {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .ml-sidebar {
+    width: 184px;
+  }
+  .ml-server-chip .ml-addr-btn span {
+    display: none;
+  }
+}
+
+/* ---------- Cycle 1 Design Polish: Unified Radii, Light Contrast, Focus, Tactile CTA ---------- */
+.ml-crash-box,
+.ml-pack-cover,
+.ml-pack-thumb,
+.ml-search-input-wrap,
+.ml-console-jump,
+.ml-ram-bar,
+.ml-pipeline-num {
+  border-radius: 4px;
+}
+
+.ml-launch-cta,
+.ml-play-dock-btn {
+  box-shadow: inset 0 -2px 0 var(--cta-lip);
+}
+
+.ml-launch-cta:active:not(:disabled),
+.ml-play-dock-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 -1px 0 var(--cta-lip);
+}
+
+.ml-launch-cta.stop,
+.ml-play-dock-btn.running {
+  box-shadow: inset 0 -2px 0 rgba(120, 20, 14, 0.7);
+}
+
+.ml-switch input:focus-visible + .ml-switch-track {
+  outline: 2px solid var(--diamond);
+  outline-offset: 2px;
+}
+
+.ml-range:focus-visible {
+  outline: 2px solid var(--diamond);
+  outline-offset: 4px;
+}
+
+.input.invalid {
+  border-color: var(--redstone);
+}
+
+.ml-field-error {
+  font-size: 0.74rem;
+  color: var(--redstone);
+}
+
+[data-theme='light'] .ml-crash-box {
+  background: rgba(192, 38, 29, 0.08);
+  border-color: rgba(192, 38, 29, 0.42);
+}
+
+[data-theme='light'] .ml-launch-hero.running {
+  border-color: rgba(47, 122, 26, 0.5);
+}
+
+[data-theme='light'] .ml-pipeline-step.active .ml-pipeline-num {
+  background: rgba(47, 122, 26, 0.12);
+}
+
+[data-theme='light'] .ml-console-jump {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- Cycle 2 Design Polish: Tabular Nums, Reduced Motion, Narrow Viewport ---------- */
+.ml-chip,
+.ml-stat-val,
+.ml-console-ts,
+.ml-server-chip-status,
+.ml-nav-badge,
+.ml-pipeline-step {
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-pack-select {
+  border-radius: 4px;
+}
+
+@media (max-width: 960px) {
+  .ml-console-toolbar {
+    gap: 8px;
+  }
+  .ml-pack-select {
+    min-width: 180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-spin,
+  .ml-progress-fill.indeterminate {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }
