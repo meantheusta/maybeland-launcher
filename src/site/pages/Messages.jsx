@@ -958,8 +958,19 @@ function ThreadActions({ convKey, row, onChange, extra = [], report, aside, onAs
   return (
     <div className="hub-actions">
       {onAside ? (
-        <button type="button" className={`btn sm quiet hub-aside-btn${aside ? ' is-on' : ''}`} aria-pressed={aside} onClick={onAside} title={asideLabel} aria-label={asideLabel}>
-          <CIcon name="people" size={16} />
+        <button
+          type="button"
+          className={`btn sm quiet hub-aside-btn${aside ? ' is-on' : ''}`}
+          aria-pressed={aside}
+          onClick={onAside}
+          title={aside ? `Скрыть панель (${asideLabel || 'подробности'})` : `Показать панель (${asideLabel || 'подробности'})`}
+          aria-label={aside ? 'Скрыть правую панель' : 'Показать правую панель'}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" />
+            <line x1="15" y1="4" x2="15" y2="20" />
+            {aside ? <polyline points="9 9 12 12 9 15" /> : <polyline points="11 9 8 12 11 15" />}
+          </svg>
         </button>
       ) : null}
       <span className="me-menu" ref={menu.ref}>
@@ -1930,6 +1941,13 @@ export function MessagesPage() {
   const [privacy, setPrivacy] = useState(false)
   const [asideOpen, setAsideOpen] = useState(() => localStorage.getItem('hub-aside') !== '0')
   const [drawer, setDrawer] = useState(false)
+  const [railWidth, setRailWidth] = useState(() => {
+    const saved = Number(localStorage.getItem('hub-rail-width'))
+    return Number.isFinite(saved) && saved >= 200 && saved <= 480 ? saved : 300
+  })
+  const [resizingRail, setResizingRail] = useState(false)
+  const railWidthRef = useRef(railWidth)
+  railWidthRef.current = railWidth
   const [focus, setFocus] = useState(null)
   const focusMessage = useCallback((id) => setFocus((f) => ({ id, n: (f?.n || 0) + 1 })), [])
   const [group, setGroup] = useState(null)
@@ -1988,8 +2006,56 @@ export function MessagesPage() {
   else if (asideShown && shownView === 'group') aside = <MembersAside group={group?.id === params.groupId ? group : null} />
   else if (asideShown && shownView === 'global') aside = <OnlineAside />
 
+  const startRailResize = useCallback((e) => {
+    if (e.button !== undefined && e.button !== 0) return
+    e.preventDefault()
+    const el = pane.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const minW = 200
+    const maxW = Math.max(minW, Math.min(480, Math.floor(rect.width - 320)))
+    setResizingRail(true)
+    const prevSelect = document.body.style.userSelect
+    const prevCursor = document.body.style.cursor
+    document.body.style.userSelect = 'none'
+    document.body.style.cursor = 'col-resize'
+
+    const onMove = (ev) => {
+      const next = Math.max(minW, Math.min(maxW, Math.round(ev.clientX - rect.left)))
+      railWidthRef.current = next
+      setRailWidth(next)
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      document.body.style.userSelect = prevSelect
+      document.body.style.cursor = prevCursor
+      setResizingRail(false)
+      try { localStorage.setItem('hub-rail-width', String(railWidthRef.current)) } catch {}
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }, [])
+
+  const onSplitterKeyDown = useCallback((e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const delta = e.key === 'ArrowLeft' ? -16 : 16
+    setRailWidth((prev) => {
+      const next = Math.max(200, Math.min(480, prev + delta))
+      try { localStorage.setItem('hub-rail-width', String(next)) } catch {}
+      return next
+    })
+  }, [])
+
   return (
-    <div className={`msg-panes hub${open ? ' msg-open' : ''}${aside ? ' has-aside' : ''}`} ref={pane}>
+    <div
+      className={`msg-panes hub${open ? ' msg-open' : ''}${aside ? ' has-aside' : ''}${resizingRail ? ' is-resizing' : ''}`}
+      style={{ '--hub-rail-w': `${railWidth}px` }}
+      ref={pane}
+    >
       <Rail
         view={shownView}
         current={current}
@@ -2002,6 +2068,23 @@ export function MessagesPage() {
         voice={voice}
         voiceHere={view === 'voice' ? params.channelId : ''}
       />
+      <div
+        className={`hub-splitter${resizingRail ? ' is-dragging' : ''}`}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Изменить ширину списка сообщений"
+        aria-valuemin={200}
+        aria-valuemax={480}
+        aria-valuenow={railWidth}
+        tabIndex={0}
+        title="Потяните, чтобы изменить ширину (двойной клик — сброс)"
+        onPointerDown={startRailResize}
+        onKeyDown={onSplitterKeyDown}
+        onDoubleClick={() => {
+          setRailWidth(300)
+          try { localStorage.setItem('hub-rail-width', '300') } catch {}
+        }}
+      />
       <section className="panel flush msg-thread cm-room" aria-label="Переписка">
         {main}
         {shownView === 'global' ? (
@@ -2012,11 +2095,9 @@ export function MessagesPage() {
       </section>
       {aside ? (
         <aside className={`panel flush hub-aside${wide ? '' : ' is-drawer'}`} aria-label="Подробности">
-          {!wide ? (
-            <button type="button" className="btn sm quiet hub-aside-close" onClick={toggleAside} aria-label="Закрыть">
-              <Icon name="x" size={12} />
-            </button>
-          ) : null}
+          <button type="button" className="btn sm quiet hub-aside-close" onClick={toggleAside} title="Скрыть панель" aria-label="Скрыть панель">
+            <Icon name="x" size={12} />
+          </button>
           {aside}
         </aside>
       ) : null}

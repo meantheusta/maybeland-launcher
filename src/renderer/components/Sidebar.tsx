@@ -4,12 +4,10 @@ import {
   BookOpen,
   Box,
   Compass,
-  Cpu,
   Disc3,
   Globe,
   Headphones,
   HeadphoneOff,
-  Home,
   Image as ImageIcon,
   Inbox as InboxIcon,
   KeyRound,
@@ -29,7 +27,6 @@ import {
   Settings,
   Shield,
   ShoppingBag,
-  Sparkles,
   Terminal,
   User,
   Users,
@@ -108,10 +105,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="ml-nav-group">
           <div className="ml-nav-label">Сообщество</div>
-          <NavLink to="/" end className={navCls}>
-            <Home size={15} />
-            <span>Главная сайта</span>
-          </NavLink>
           <NavLink to="/messages" className={navCls}>
             <MessageCircle size={15} />
             <span>Сообщения и Войс</span>
@@ -179,26 +172,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div className="ml-nav-group">
-          <div className="ml-nav-label">О проекте</div>
+          <div className="ml-nav-label">Информация</div>
           <NavLink to="/news" className={navCls}>
             <Newspaper size={15} />
             <span>Новости</span>
           </NavLink>
+          <NavLink to="/about/gallery" className={navCls}>
+            <ImageIcon size={15} />
+            <span>Фотоальбом</span>
+          </NavLink>
           <NavLink to="/about/rules" className={navCls}>
             <BookOpen size={15} />
             <span>Правила</span>
-          </NavLink>
-          <NavLink to="/about" end className={navCls}>
-            <Sparkles size={15} />
-            <span>О сервере</span>
-          </NavLink>
-          <NavLink to="/about/gallery" className={navCls}>
-            <ImageIcon size={15} />
-            <span>Галерея</span>
-          </NavLink>
-          <NavLink to="/core" className={navCls}>
-            <Cpu size={15} />
-            <span>Ядро</span>
           </NavLink>
           <NavLink to="/tickets" className={navCls}>
             <LifeBuoy size={15} />

@@ -189,16 +189,22 @@ export function TicketDesk({ base = '/tickets' }) {
   const { unread } = useSession()
   const listId = useId()
   const [archived, setArchived] = useState(false)
+  const { data, error, reload } = useApi(`/tickets${archived ? '?archived=1' : ''}`, [archived])
   const creating = id === 'new'
+  const ticketBadgeCount = (unread.tickets || 0) + (unread.ownTickets || 0)
+  const prevBadgeRef = useRef(ticketBadgeCount)
+
   useEffect(() => {
-    reload()
-  }, [unread.tickets, reload])
+    if (prevBadgeRef.current !== ticketBadgeCount) {
+      prevBadgeRef.current = ticketBadgeCount
+      reload()
+    }
+  }, [ticketBadgeCount, reload])
 
   const tickets = data?.tickets || []
 
   return (
     <div className="stack" style={{ gap: 12 }}>
-      {dialog}
 
       <div className={`tickets-panes${id ? ' tickets-open' : ''}`}>
         <aside className="panel flush tickets-list" aria-label="Список тикетов">
@@ -285,8 +291,7 @@ export function TicketDesk({ base = '/tickets' }) {
                     </>
                   )
 
-                  if (true) {
-                    return (
+                  return (
                       <Link
                         key={t.id}
                         to={`${base}/${t.id}`}
@@ -297,28 +302,6 @@ export function TicketDesk({ base = '/tickets' }) {
                         <span className="tickets-entry-body">{content}</span>
                       </Link>
                     )
-                  }
-
-                  return (
-                    <div
-                      key={t.id}
-                      className="tickets-entry"
-                      data-current={here ? 'true' : undefined}
-                    >
-                      <Checkbox
-                        checked={selected.has(t.id)}
-                        onChange={() => toggle(t.id)}
-                        label={<span className="sr-only">Выбрать «{t.title}»</span>}
-                      />
-                      <Link
-                        to={`${base}/${t.id}`}
-                        className="tickets-entry-body"
-                        aria-current={here ? 'page' : undefined}
-                      >
-                        {content}
-                      </Link>
-                    </div>
-                  )
                 })}
               </div>
             ) : null}

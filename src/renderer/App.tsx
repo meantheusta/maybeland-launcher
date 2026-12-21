@@ -93,6 +93,43 @@ function LegacyThread() {
   return <Navigate to={'/forum/' + id} replace />
 }
 
+class RouteErrorBoundary extends React.Component<
+  { resetKey: string; children: React.ReactNode },
+  { error: Error | null }
+> {
+  constructor(props: { resetKey: string; children: React.ReactNode }) {
+    super(props)
+    this.state = { error: null }
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
+      this.setState({ error: null })
+    }
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="panel" style={{ margin: 20, padding: 20 }}>
+          <h2 style={{ marginTop: 0 }}>Ошибка при открытии раздела</h2>
+          <p className="dim" style={{ marginBottom: 12 }}>
+            {this.state.error.message || 'Неизвестная ошибка интерфейса'}
+          </p>
+          <button
+            type="button"
+            className="btn go sm"
+            onClick={() => this.setState({ error: null })}
+          >
+            Попробовать снова
+          </button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
 export const App: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
@@ -265,7 +302,7 @@ export const App: React.FC = () => {
             )}
 
             <div className={'ml-site-wrap' + (isWideRoute ? ' wide' : '')}>
-              <Routes>
+              <RouteErrorBoundary resetKey={location.pathname}><Routes>
                 {/* Нативные разделы лаунчера */}
                 <Route
                   path="play"
@@ -395,7 +432,7 @@ export const App: React.FC = () => {
                 <Route path="discussions/:id" element={<LegacyThread />} />
 
                 <Route path="*" element={<NotFound />} />
-              </Routes>
+              </Routes></RouteErrorBoundary>
             </div>
           </main>
         </div>

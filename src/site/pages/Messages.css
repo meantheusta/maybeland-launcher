@@ -745,11 +745,44 @@
    ========================================================================= */
 
 .hub {
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  grid-template-columns: minmax(200px, var(--hub-rail-w, 300px)) 10px minmax(0, 1fr);
+  column-gap: 0;
 }
 
 .hub.has-aside {
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 260px);
+  grid-template-columns: minmax(200px, var(--hub-rail-w, 300px)) 10px minmax(0, 1fr) minmax(0, 260px);
+}
+
+.hub.has-aside > .hub-aside:not(.is-drawer) {
+  margin-left: 12px;
+}
+
+.hub-splitter {
+  position: relative;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hub-splitter::after {
+  content: "";
+  width: 2px;
+  height: 100%;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.hub-splitter:hover::after,
+.hub-splitter:focus-visible::after,
+.hub-splitter.is-dragging::after {
+  background: var(--accent, #5ea463);
+}
+
+.hub.is-resizing {
+  user-select: none;
 }
 
 .hub-rail-head {
@@ -1192,6 +1225,7 @@
 
 /* правая колонка */
 .hub-aside {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1263,7 +1297,7 @@
 }
 
 .hub.has-aside:has(.hub-aside.is-drawer) {
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  grid-template-columns: minmax(200px, var(--hub-rail-w, 300px)) 10px minmax(0, 1fr);
 }
 
 @media (max-width: 900px) {
@@ -1271,6 +1305,10 @@
   .hub.has-aside,
   .hub.has-aside:has(.hub-aside.is-drawer) {
     grid-template-columns: minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .hub-splitter {
+    display: none;
   }
 }
 
@@ -1608,6 +1646,6 @@
   font-size: 0.88rem;
 }
 
-.hub-aside.is-drawer .pa-hero {
-  padding-top: 36px;
+.hub-aside .pa-hero {
+  padding-top: 34px;
 }

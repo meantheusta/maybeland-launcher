@@ -163,6 +163,35 @@ function configureSessionAndProtocol(): void {
     }
   )
 
+  // Allow embedding https://map.maybe-land.ru inside the app://maybeland renderer iframe
+  ses.webRequest.onHeadersReceived(
+    {
+      urls: ['https://map.maybe-land.ru/*'],
+    },
+    (details, callback) => {
+      const responseHeaders: Record<string, string[]> = {}
+      for (const [key, val] of Object.entries(details.responseHeaders || {})) {
+        const lower = key.toLowerCase()
+        if (lower === 'x-frame-options') continue
+        if (lower === 'content-security-policy') {
+          const cleaned = val
+            .map((v) =>
+              v
+                .split(';')
+                .map((d) => d.trim())
+                .filter((d) => d && !/^frame-ancestors\b/i.test(d))
+                .join('; ')
+            )
+            .filter(Boolean)
+          if (cleaned.length) responseHeaders[key] = cleaned
+          continue
+        }
+        responseHeaders[key] = val
+      }
+      callback({ responseHeaders })
+    }
+  )
+
   const distDir = path.resolve(__dirname, '../../dist')
 
   protocol.handle(APP_SCHEME, async (request) => {
