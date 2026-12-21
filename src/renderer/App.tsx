@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type {
   AuthMode,
   ConsoleLine,
@@ -6,44 +7,110 @@ import type {
   LauncherSettings,
   LauncherState,
   ProgressEvent,
+  UpdateState,
 } from '../shared/types'
-import { MsLoginModal, SiteLoginModal } from './components/LoginModal'
-import { Sidebar, type NavTab } from './components/Sidebar'
+import { setVoiceSiteOrigin } from '../site/chat/voiceClient'
+import { usePageHead } from '../site/lib/pageHead'
+import { InitialData, onLive, useSession } from '../site/lib/state'
+import { Loading } from '../site/ui/kit'
+
+// Полные пользовательские страницы сайта (1:1 с maybe-land.ru, без админки)
+import { AboutPage } from '../site/pages/About'
+import { AlbumPage } from '../site/pages/Album'
+import { ApplyPage } from '../site/pages/Apply'
+import { ChatPage } from '../site/pages/Chat'
+import { ClanCreatePage, ClanEditPage } from '../site/pages/ClanEdit'
+import { ClanPage, ClansPage } from '../site/pages/Clans'
+import { Inbox, VotesPage } from '../site/pages/Council'
+import { DocPage } from '../site/pages/Doc'
+import { FeaturesPage } from '../site/pages/Features'
+import { ForumPage, ThreadPage } from '../site/pages/Forum'
+import { HomePage as SiteHomePage } from '../site/pages/Home'
+import { LoginPage } from '../site/pages/Login'
+import { MapPage } from '../site/pages/Map'
+import { MarketItemPage, MarketMinePage, MarketPage } from '../site/pages/Market'
+import { MarketEditPage } from '../site/pages/MarketEdit'
+import { MessagesPage } from '../site/pages/Messages'
+import { ModsPage } from '../site/pages/Mods'
+import { NewsEntryPage, NewsPage } from '../site/pages/News'
+import { PlaceEditPage, PlacePage, PlacesPage } from '../site/pages/Places'
+import { PlayerPage } from '../site/pages/Player'
+import { PlayersPage } from '../site/pages/Players'
+import { ProfilePage } from '../site/pages/Profile'
+import { SecurityPage } from '../site/pages/Security'
+import { TicketsPage } from '../site/pages/Tickets'
+
+// Тяжёлые мастерские (Three.js, редакторы) грузим лениво
+const ModelsPage = lazy(() => import('../site/pages/Models').then((m) => ({ default: m.ModelsPage })))
+const StandsPage = lazy(() => import('../site/pages/Stands').then((m) => ({ default: m.StandsPage })))
+const MapsPage = lazy(() => import('../site/pages/Maps').then((m) => ({ default: m.MapsPage })))
+const SoundsPage = lazy(() => import('../site/pages/Sounds').then((m) => ({ default: m.SoundsPage })))
+const RegionsPage = lazy(() => import('../site/pages/Regions').then((m) => ({ default: m.RegionsPage })))
+const CorePage = lazy(() => import('../site/pages/Core').then((m) => ({ default: m.CorePage })))
+
+// Нативные разделы лаунчера
+import { MsLoginModal } from './components/LoginModal'
+import { Sidebar } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
-import { setSiteOriginForVoice } from './lib/api'
-import { LiveProvider } from './lib/live'
-import { ClansPage } from './pages/ClansPage'
 import { ConsolePage } from './pages/ConsolePage'
-import { ForumPage } from './pages/ForumPage'
-import { HomePage } from './pages/HomePage'
-import { MapPage } from './pages/MapPage'
-import { MarketPage } from './pages/MarketPage'
-import { MessagesPage } from './pages/MessagesPage'
-import { NewsPage } from './pages/NewsPage'
 import { PacksPage } from './pages/PacksPage'
-import { PlayersPage } from './pages/PlayersPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { RulesPage } from './pages/RulesPage'
+import { PlayPage } from './pages/PlayPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { TicketsPage } from './pages/TicketsPage'
-import { VotesPage } from './pages/VotesPage'
-import { VoiceProvider } from './voice/VoiceContext'
+
+function Gate({ level, children }: { level?: 'approved'; children: React.ReactNode }) {
+  const { loading, user, isApproved } = useSession()
+  const location = useLocation()
+  if (loading) return <Loading />
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (level === 'approved' && !isApproved) return <Navigate to="/apply" replace />
+  return <>{children}</>
+}
+
+function ChatRoute() {
+  const { loading, isApproved } = useSession()
+  if (loading) return <Loading />
+  return isApproved ? <MessagesPage /> : <ChatPage />
+}
+
+const Deferred: React.FC<{ label?: string; children: React.ReactNode }> = ({ label = 'Загрузка…', children }) => (
+  <Suspense fallback={<Loading>{label}</Loading>}>{children}</Suspense>
+)
+
+function NotFound() {
+  return (
+    <div className="panel stack" style={{ alignItems: 'flex-start' }}>
+      <h1 style={{ fontSize: '1.8rem' }}>Нет такой страницы</h1>
+      <p className="dim">Возможно, адрес устарел или в нём опечатка.</p>
+      <Link className="btn go" to="/play">
+        К запуску игры
+      </Link>
+    </div>
+  )
+}
+
+function LegacyThread() {
+  const id = useLocation().pathname.split('/').pop() || ''
+  return <Navigate to={'/forum/' + id} replace />
+}
 
 export const App: React.FC = () => {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const session = useSession()
+  usePageHead()
+
   const [state, setState] = useState<LauncherState | null>(null)
-  const [tab, setTab] = useState<NavTab>('home')
-  const [targetDmNick, setTargetDmNick] = useState<string | null>(null)
-  const [targetPlayerNick, setTargetPlayerNick] = useState<string | null>(null)
-  const [targetClanId, setTargetClanId] = useState<string | null>(null)
   const [progress, setProgress] = useState<ProgressEvent | null>(null)
   const [logs, setLogs] = useState<ConsoleLine[]>([])
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
-  const [modal, setModal] = useState<'site' | 'ms' | null>(null)
+  const [msModal, setMsModal] = useState(false)
   const [msPrompt, setMsPrompt] = useState<DeviceCodePrompt | null>(null)
-  const [msError, setMsError] = useState<string>('')
+  const [msError, setMsError] = useState('')
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null)
 
   useEffect(() => {
     void window.maybeland.getState().then((s) => setState(s))
+    void window.maybeland.getUpdateState().then((u) => setUpdateState(u))
     const offState = window.maybeland.onStateChanged((s) => setState(s))
     const offProg = window.maybeland.onProgress((ev) => {
       setProgress(ev.stage === 'idle' ? null : ev)
@@ -54,26 +121,56 @@ export const App: React.FC = () => {
     })
     const offMs = window.maybeland.onMsAuthDone((res) => {
       if (res.ok) {
-        setModal(null)
+        setMsModal(false)
         setMsPrompt(null)
         setMsError('')
       } else {
         setMsError(res.error || 'Ошибка входа в Microsoft')
       }
     })
+    const offUpd = window.maybeland.onUpdateStatus((u) => setUpdateState(u))
+    const offNav = window.maybeland.onNavigate((route) => {
+      if (route && route.startsWith('/')) navigate(route)
+    })
     return () => {
       offState()
       offProg()
       offCon()
       offMs()
+      offUpd()
+      offNav()
     }
-  }, [])
+  }, [navigate])
 
+  // Первый запуск открывает вкладку «Играть»
+  useEffect(() => {
+    if (location.pathname === '/index.html') {
+      navigate('/play', { replace: true })
+    }
+  }, [location.pathname, navigate])
+
+  // Синхронизация темы и origin для WebSocket войса
   useEffect(() => {
     if (!state) return
     document.documentElement.setAttribute('data-theme', state.settings.theme)
-    setSiteOriginForVoice(state.settings.siteUrl)
+    setVoiceSiteOrigin(state.settings.siteUrl)
   }, [state?.settings.theme, state?.settings.siteUrl])
+
+  // Нативные уведомления ОС при входящих ЛС / групповых сообщениях, когда окно свёрнуто
+  useEffect(() => {
+    return onLive((event: string, data: any) => {
+      if (event !== 'dm' && event !== 'group-message') return
+      if (!document.hidden || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+      const from = data?.from || data?.author || 'MaybeLand'
+      if (session.user?.nickname && from.toLowerCase() === session.user.nickname.toLowerCase()) return
+      const body = typeof data?.text === 'string' && data.text.trim() ? data.text.slice(0, 140) : 'Новое сообщение'
+      const n = new Notification(from, { body, icon: '/icon.png' })
+      n.onclick = () => {
+        window.focus()
+        navigate(event === 'dm' ? '/messages/' + encodeURIComponent(from) : '/messages')
+      }
+    })
+  }, [navigate, session.user?.nickname])
 
   const saveSettings = useCallback((patch: Partial<LauncherSettings>) => {
     void window.maybeland.saveSettings(patch).then((next) => {
@@ -84,18 +181,15 @@ export const App: React.FC = () => {
   const openMsLogin = useCallback(async () => {
     setMsError('')
     setMsPrompt(null)
-    setModal('ms')
+    setMsModal(true)
     const res = await window.maybeland.msStartDeviceCode()
-    if (res.ok && res.prompt) {
-      setMsPrompt(res.prompt)
-    } else {
-      setMsError(res.error || 'Не удалось начать вход через Microsoft')
-    }
+    if (res.ok && res.prompt) setMsPrompt(res.prompt)
+    else setMsError(res.error || 'Не удалось начать вход через Microsoft')
   }, [])
 
   const closeMsLogin = useCallback(() => {
     void window.maybeland.msCancelDeviceCode()
-    setModal(null)
+    setMsModal(false)
     setMsPrompt(null)
     setMsError('')
   }, [])
@@ -106,231 +200,214 @@ export const App: React.FC = () => {
     if (!res.ok && res.error) setErrorBanner(res.error)
   }, [])
 
-  const handleInstall = useCallback(async (packId: string) => {
+  const handleInstallPack = useCallback(async (packId: string) => {
     setErrorBanner(null)
     const res = await window.maybeland.packInstall(packId)
     if (!res.ok && res.error) setErrorBanner(res.error)
   }, [])
 
-  const handleDelete = useCallback(async (packId: string) => {
-    try {
-      await window.maybeland.packDelete(packId)
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : String(err))
-    }
-  }, [])
+  const handleSiteLogout = useCallback(async () => {
+    await window.maybeland.siteLogout()
+    await session.refresh()
+  }, [session])
 
-  const handleSelectPack = useCallback(
-    (packId: string) => {
-      saveSettings({ selectedPackId: packId })
-    },
-    [saveSettings]
-  )
-
-  const openDm = useCallback((nickname: string) => {
-    setTargetDmNick(nickname)
-    setTab('messages')
-  }, [])
-
-  const openPlayer = useCallback((nickname: string) => {
-    setTargetPlayerNick(nickname)
-    setTab('players')
-  }, [])
-
-  const openClan = useCallback((clanId: string) => {
-    setTargetClanId(clanId)
-    setTab('clans')
-  }, [])
+  const handleRefreshAll = useCallback(() => {
+    void window.maybeland.refreshSite()
+    void session.refresh()
+  }, [session])
 
   if (!state) {
     return (
-      <div className="app-shell">
-        <div className="titlebar">
-          <div className="brand-mark">
-            <img src="./logo.svg" alt="MaybeLand" />
-            <span className="brand-title">
-              Maybe<span className="brand-accent">Land</span>
-            </span>
-          </div>
-        </div>
-        <div style={{ display: 'grid', placeItems: 'center', color: 'var(--dim)' }}>Загрузка...</div>
+      <div className="ml-app" style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Loading>Загрузка MaybeLand Launcher…</Loading>
       </div>
     )
   }
 
-  const loggedIn = Boolean(state.siteUser)
-  const approved = Boolean(state.siteUser?.approved)
-  const userKey = state.siteUser?.nickname || 'guest'
-  const isFullBleed = tab === 'messages' || tab === 'map'
+  const isWideRoute =
+    location.pathname.startsWith('/messages') ||
+    location.pathname.startsWith('/map') ||
+    location.pathname === '/chat'
 
   return (
-    <LiveProvider userKey={userKey} enabled={state.siteOnline}>
-      <VoiceProvider loggedIn={loggedIn} approved={approved}>
-        <div className="app-shell">
-          <TitleBar
-            theme={state.settings.theme}
-            status={state.status}
-            siteOnline={state.siteOnline}
-            onToggleTheme={() =>
-              saveSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' })
-            }
-            onRefresh={() => void window.maybeland.refreshSite()}
+    <InitialData.Provider value={null}>
+      <div className="ml-app">
+        <TitleBar
+          theme={state.settings.theme}
+          status={state.status}
+          siteOnline={state.siteOnline}
+          onToggleTheme={() =>
+            saveSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' })
+          }
+          onRefresh={handleRefreshAll}
+        />
+
+        <div className="ml-body">
+          <Sidebar
+            state={state}
+            onAuthMode={(mode: AuthMode) => saveSettings({ authMode: mode })}
+            onOfflineNick={(offlineNickname: string) => saveSettings({ offlineNickname })}
+            onOpenMsLogin={() => void openMsLogin()}
+            onMsLogout={() => void window.maybeland.msLogout()}
+            onSiteLogout={() => void handleSiteLogout()}
+            updateState={updateState}
+            onInstallUpdate={() => void window.maybeland.installUpdate()}
           />
 
-          <div className="workspace">
-            <Sidebar
-              tab={tab}
-              state={state}
-              onTab={(next) => {
-                if (next !== 'players') setTargetPlayerNick(null)
-                if (next !== 'clans') setTargetClanId(null)
-                setTab(next)
-              }}
-              onAuthMode={(mode: AuthMode) => saveSettings({ authMode: mode })}
-              onOfflineNick={(nick: string) => saveSettings({ offlineNickname: nick })}
-              onOpenSiteLogin={() => setModal('site')}
-              onSiteLogout={() => void window.maybeland.siteLogout()}
-              onOpenMsLogin={() => void openMsLogin()}
-              onMsLogout={() => void window.maybeland.msLogout()}
-            />
-
-            <main className="main-area">
-              <div className={isFullBleed ? 'content full-bleed' : 'content'}>
-                {errorBanner && !isFullBleed && (
-                  <div
-                    className="panel row between"
-                    style={{ marginBottom: '14px', borderColor: 'var(--redstone)' }}
-                  >
-                    <span style={{ color: 'var(--redstone)', fontSize: '0.88rem' }}>{errorBanner}</span>
-                    <button className="btn sm" onClick={() => setErrorBanner(null)}>
-                      Скрыть
-                    </button>
-                  </div>
-                )}
-
-                {tab === 'home' && (
-                  <HomePage
-                    state={state}
-                    progress={progress}
-                    onLaunch={handleLaunch}
-                    onKill={() => void window.maybeland.gameKill()}
-                    onOpenPacks={() => setTab('packs')}
-                    onOpenSiteLogin={() => setModal('site')}
-                    onSelectPack={handleSelectPack}
-                  />
-                )}
-
-                {tab === 'packs' && (
-                  <PacksPage
-                    state={state}
-                    progress={progress}
-                    onInstall={handleInstall}
-                    onLaunch={handleLaunch}
-                    onDelete={handleDelete}
-                  />
-                )}
-
-                {tab === 'messages' && (
-                  <MessagesPage
-                    siteUser={state.siteUser}
-                    initialDmNick={targetDmNick}
-                    onConsumedInitialDm={() => setTargetDmNick(null)}
-                    onOpenLogin={() => setModal('site')}
-                    onOpenPlayer={openPlayer}
-                  />
-                )}
-
-                {tab === 'map' && <MapPage />}
-
-                {tab === 'votes' && (
-                  <VotesPage
-                    loggedIn={loggedIn}
-                    onOpenLogin={() => setModal('site')}
-                    onOpenPlayer={openPlayer}
-                  />
-                )}
-
-                {tab === 'clans' && (
-                  <ClansPage
-                    initialClanId={targetClanId}
-                    loggedIn={loggedIn}
-                    onOpenLogin={() => setModal('site')}
-                    onOpenPlayer={openPlayer}
-                  />
-                )}
-
-                {tab === 'forum' && (
-                  <ForumPage
-                    loggedIn={loggedIn}
-                    onOpenLogin={() => setModal('site')}
-                    onOpenPlayer={openPlayer}
-                  />
-                )}
-
-                {tab === 'market' && (
-                  <MarketPage
-                    loggedIn={loggedIn}
-                    myNickname={state.siteUser?.nickname}
-                    onOpenLogin={() => setModal('site')}
-                    onOpenDm={openDm}
-                    onOpenPlayer={openPlayer}
-                  />
-                )}
-
-                {tab === 'news' && <NewsPage onOpenPlayer={openPlayer} />}
-
-                {tab === 'players' && (
-                  <PlayersPage
-                    initialPlayer={targetPlayerNick}
-                    myNickname={state.siteUser?.nickname}
-                    loggedIn={loggedIn}
-                    onOpenDm={openDm}
-                    onOpenClan={openClan}
-                    onOpenLogin={() => setModal('site')}
-                  />
-                )}
-
-                {tab === 'tickets' && (
-                  <TicketsPage loggedIn={loggedIn} onOpenLogin={() => setModal('site')} />
-                )}
-
-                {tab === 'rules' && <RulesPage />}
-
-                {tab === 'profile' && (
-                  <ProfilePage
-                    siteUser={state.siteUser}
-                    onLogout={() => void window.maybeland.siteLogout()}
-                  />
-                )}
-
-                {tab === 'console' && (
-                  <ConsolePage
-                    lines={logs}
-                    running={Boolean(state.runningPackId)}
-                    onClear={() => setLogs([])}
-                    onKill={() => void window.maybeland.gameKill()}
-                  />
-                )}
-
-                {tab === 'settings' && (
-                  <SettingsPage
-                    state={state}
-                    onSave={saveSettings}
-                    onDetectJava={() => void window.maybeland.detectJava()}
-                  />
-                )}
+          <main className={'ml-main' + (isWideRoute ? ' flush' : '')}>
+            {errorBanner && (
+              <div className="ml-error-banner">
+                <span>{errorBanner}</span>
+                <button className="btn sm quiet" onClick={() => setErrorBanner(null)}>
+                  Скрыть
+                </button>
               </div>
-            </main>
-          </div>
+            )}
 
-          {modal === 'site' && (
-            <SiteLoginModal onClose={() => setModal(null)} onSuccess={() => setModal(null)} />
-          )}
-          {modal === 'ms' && (
-            <MsLoginModal prompt={msPrompt} error={msError} onClose={closeMsLogin} />
-          )}
+            <div className={'ml-site-wrap' + (isWideRoute ? ' wide' : '')}>
+              <Routes>
+                {/* Нативные разделы лаунчера */}
+                <Route
+                  path="play"
+                  element={
+                    <PlayPage
+                      state={state}
+                      progress={progress}
+                      onSelectPack={(selectedPackId) => saveSettings({ selectedPackId })}
+                      onLaunch={(packId) => void handleLaunch(packId)}
+                      onKill={() => void window.maybeland.gameKill()}
+                      onOpenPacks={() => navigate('/packs')}
+                      onOpenSiteLogin={() => navigate('/login')}
+                    />
+                  }
+                />
+                <Route
+                  path="packs"
+                  element={
+                    <PacksPage
+                      state={state}
+                      progress={progress}
+                      onInstall={handleInstallPack}
+                      onDelete={async (packId) => { await window.maybeland.packDelete(packId) }}
+                      onLaunch={(packId) => void handleLaunch(packId)}
+                    />
+                  }
+                />
+                <Route
+                  path="console"
+                  element={
+                    <ConsolePage
+                      lines={logs}
+                      running={state.runningPackId !== null}
+                      onClear={() => setLogs([])}
+                      onKill={() => void window.maybeland.gameKill()}
+                    />
+                  }
+                />
+                <Route
+                  path="settings"
+                  element={
+                    <SettingsPage
+                      state={state}
+                      onSave={saveSettings}
+                      onDetectJava={() => void window.maybeland.detectJava()}
+                      updateState={updateState}
+                      onCheckUpdates={() => void window.maybeland.checkUpdates().then((u) => setUpdateState(u))}
+                      onInstallUpdate={() => void window.maybeland.installUpdate()}
+                    />
+                  }
+                />
+
+                {/* Полный 1:1 функционал пользовательских страниц сайта */}
+                <Route index element={<SiteHomePage />} />
+
+                {/* Проект */}
+                <Route path="about" element={<AboutPage />} />
+                <Route path="about/features" element={<FeaturesPage />} />
+                <Route path="about/guide" element={<Navigate to="/about/features" replace />} />
+                <Route path="inbox" element={<Gate level="approved"><Inbox /></Gate>} />
+                <Route path="votes" element={<VotesPage />} />
+                <Route path="votes/:id" element={<VotesPage />} />
+                <Route path="news" element={<NewsPage />} />
+                <Route path="news/:id" element={<NewsEntryPage />} />
+                <Route path="about/rules" element={<DocPage slug="rules" />} />
+                <Route path="about/faq" element={<DocPage slug="faq" />} />
+                <Route path="about/mods" element={<ModsPage />} />
+                <Route path="about/gallery" element={<AlbumPage />} />
+                <Route path="core" element={<Deferred><CorePage /></Deferred>} />
+
+                {/* Сообщество */}
+                <Route path="forum" element={<ForumPage />} />
+                <Route path="forum/:id" element={<ThreadPage />} />
+                <Route path="chat" element={<ChatRoute />} />
+                <Route path="clans" element={<ClansPage />} />
+                <Route path="clans/new" element={<Gate level="approved"><ClanCreatePage /></Gate>} />
+                <Route path="clans/:id" element={<ClanPage />} />
+                <Route path="clans/:id/edit" element={<Gate level="approved"><ClanEditPage /></Gate>} />
+                <Route path="places" element={<PlacesPage />} />
+                <Route path="places/new" element={<Gate level="approved"><PlaceEditPage /></Gate>} />
+                <Route path="places/:id" element={<PlacePage />} />
+                <Route path="places/:id/edit" element={<Gate level="approved"><PlaceEditPage /></Gate>} />
+                <Route path="players" element={<PlayersPage />} />
+                <Route path="players/:nickname" element={<PlayerPage />} />
+                <Route path="market" element={<MarketPage />} />
+                <Route path="market/new" element={<Gate level="approved"><MarketEditPage /></Gate>} />
+                <Route path="market/mine" element={<Gate level="approved"><MarketMinePage /></Gate>} />
+                <Route path="market/:id" element={<MarketItemPage />} />
+                <Route path="market/:id/edit" element={<Gate level="approved"><MarketEditPage /></Gate>} />
+
+                {/* Вход, заявка, профиль, безопасность */}
+                <Route path="login" element={<LoginPage />} />
+                <Route path="apply" element={<ApplyPage />} />
+                <Route path="profile" element={<Gate level="approved"><ProfilePage /></Gate>} />
+                <Route path="security" element={<Gate><SecurityPage /></Gate>} />
+
+                {/* Карта мира */}
+                <Route path="map" element={<MapPage />} />
+
+                {/* Мастерская */}
+                <Route path="maps" element={<Gate level="approved"><Deferred label="Собираю движок…"><MapsPage /></Deferred></Gate>} />
+                <Route path="sounds" element={<Gate level="approved"><Deferred label="Загружаю звуки…"><SoundsPage /></Deferred></Gate>} />
+                <Route path="models" element={<Gate level="approved"><Deferred label="Собираю движок…"><ModelsPage /></Deferred></Gate>} />
+                <Route path="stands" element={<Gate level="approved"><Deferred label="Собираю движок…"><StandsPage /></Deferred></Gate>} />
+                <Route path="regions" element={<Gate level="approved"><Deferred><RegionsPage /></Deferred></Gate>} />
+
+                {/* Личные сообщения, группы, войс, тикеты */}
+                <Route path="messages" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="messages/friends" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="messages/clan" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="messages/search" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="messages/report/:reportId" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="messages/:nickname" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="messages/c/:groupId" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="messages/voice/:channelId" element={<Gate level="approved"><MessagesPage /></Gate>} />
+                <Route path="tickets" element={<Gate level="approved"><TicketsPage /></Gate>} />
+                <Route path="tickets/:id" element={<Gate level="approved"><TicketsPage /></Gate>} />
+
+                {/* Старые алиасы */}
+                <Route path="mods" element={<Navigate to="/about/mods" replace />} />
+                <Route path="rules" element={<Navigate to="/about/rules" replace />} />
+                <Route path="guide" element={<Navigate to="/about/features" replace />} />
+                <Route path="features" element={<Navigate to="/about/features" replace />} />
+                <Route path="faq" element={<Navigate to="/about/faq" replace />} />
+                <Route path="gallery" element={<Navigate to="/about/gallery" replace />} />
+                <Route path="discussions" element={<Navigate to="/forum" replace />} />
+                <Route path="discussions/:id" element={<LegacyThread />} />
+
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </div>
+          </main>
         </div>
-      </VoiceProvider>
-    </LiveProvider>
+
+        {msModal && (
+          <MsLoginModal
+            prompt={msPrompt}
+            error={msError}
+            onClose={closeMsLogin}
+          />
+        )}
+      </div>
+    </InitialData.Provider>
   )
 }

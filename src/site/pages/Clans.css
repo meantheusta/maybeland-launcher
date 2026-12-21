@@ -1,0 +1,893 @@
+/* Кланы: плашка тега, название и мета в строках, баннер, опасная зона.
+   Только свои классы с префиксом `clan-`, только токены темы. */
+
+/* Тег клана: тёмная подложка, чтобы любой цвет из игры читался
+   и в обсидиане, и в светлой теме. Цвет текста задаёт clanStyle. */
+.clan-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 6px;
+  background: var(--tip-bg);
+  border: 2px solid var(--tip-edge);
+  color: #f0e8ff;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.clan-tag .mono {
+  font-size: 0.96em;
+  letter-spacing: 0.02em;
+}
+
+.clan-bracket {
+  color: #fff;
+  font-weight: 400;
+  font-style: normal;
+  text-decoration: none;
+}
+
+/* Название в строке списка: длинное имя переносится, мета уезжает вправо. */
+.clan-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Короткий выхват из манифеста — одна строка, без кавычек. */
+.clan-excerpt {
+  flex: 1 1 160px;
+  min-width: 0;
+  color: var(--dim);
+  font-size: 0.86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clan-meta {
+  margin-left: auto;
+  flex: none;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Строка списка может перенести мету на вторую строку — на узком экране. */
+.clan-rows > a {
+  flex-wrap: wrap;
+}
+
+/* Действия внутри строки состава: ужимаются и переносятся, а не вылезают. */
+.clan-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+/* Баннер: обычная картинка, не пиксель-арт — без pixelated. */
+.clan-banner {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+/* Опасная зона: вдавленная панель с красной гранью. */
+.clan-danger {
+  padding: 10px 12px;
+  background: var(--slot);
+  border: 2px solid var(--redstone);
+  box-shadow: none;
+}
+
+/* Исключение — тихая кнопка, но красная: заметна, не перекрывает строку. */
+.btn.quiet.clan-kick {
+  color: var(--redstone);
+}
+
+@media (max-width: 560px) {
+  .clan-meta {
+    flex: 1 0 100%;
+    margin-left: 0;
+    text-align: left;
+    white-space: normal;
+  }
+}
+
+/* ============================================================================
+   Кланы — каталог, страница клана, редактор.
+   Страница клана живёт на языке публичного профиля (`.pp-*` из Player.css):
+   акцент клана — `--acc` на корне, всё остальное красится от него.
+   ========================================================================= */
+
+.cl,
+.cl-card {
+  --acc-ink: var(--cta-ink, #fff);
+  --acc-text: color-mix(in srgb, var(--acc, var(--link)) 62%, var(--text));
+  --acc-soft: color-mix(in srgb, var(--acc, var(--link)) 14%, transparent);
+  --acc-line: color-mix(in srgb, var(--acc, var(--link)) 42%, var(--line));
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- знак ------------------------------------------------------------------ */
+
+.cl-emblem {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--s, 56px);
+  height: var(--s, 56px);
+  overflow: hidden;
+  background: #0d0f0d;
+  border: 1px solid var(--line-strong);
+}
+
+.cl-emblem.on-light {
+  background: #dfe2da;
+}
+
+.cl-emblem.has-img {
+  background: var(--slot);
+}
+
+.cl-emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cl-emblem-tag {
+  max-width: 100%;
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.cl-portrait {
+  padding: 6px;
+}
+
+.cl-portrait .cl-emblem {
+  border: 0;
+}
+
+/* ---- каталог --------------------------------------------------------------- */
+
+.cl-dir {
+  gap: 18px;
+}
+
+.cl-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.cl-search {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 380px;
+  display: block;
+}
+
+.cl-search > svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.cl-search .input {
+  width: 100%;
+  padding-left: 36px;
+}
+
+.cl-count {
+  margin-left: auto;
+  font-size: 0.78rem;
+}
+
+.cl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+}
+
+.cl-card-wrap,
+.cl-grid > * {
+  display: flex;
+  min-width: 0;
+}
+
+.cl-card-wrap {
+  width: 100%;
+}
+
+.cl-card {
+  --acc: var(--link);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    border-color var(--fast) linear,
+    background-color var(--fast) linear;
+}
+
+.cl-card:hover {
+  text-decoration: none;
+  border-color: var(--acc-line);
+  background: color-mix(in srgb, var(--acc) 5%, var(--panel));
+}
+
+.cl-card-banner {
+  display: block;
+  height: 92px;
+  background-color: color-mix(in srgb, var(--acc) 30%, var(--bg-deep));
+  background-size: cover;
+  background-position: center;
+  border-bottom: 1px solid var(--acc-line);
+}
+
+.cl-card-emblem {
+  position: relative;
+  margin: -32px 0 0 16px;
+  width: max-content;
+  padding: 4px;
+  background: var(--panel);
+  border: 2px solid var(--acc);
+}
+
+.cl-card-emblem .cl-emblem {
+  border: 0;
+}
+
+.cl-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 16px 6px;
+}
+
+.cl-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cl-card-title b {
+  min-width: 0;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cl-card-line {
+  min-height: 1.5em;
+  color: var(--dim);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cl-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--dim);
+  font-size: 0.82rem;
+}
+
+.cl-card-meta .num {
+  color: var(--text);
+  font-family: var(--mono);
+}
+
+.cl-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--emerald);
+}
+
+.cl-card-foot {
+  margin-top: auto;
+  padding: 8px 16px 14px;
+}
+
+.cl-inbox-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.cl-inbox-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---- страница клана --------------------------------------------------------- */
+
+.cl .pp-badge {
+  font-size: 0.85rem;
+}
+
+.cl .player-state .badge {
+  margin-left: 4px;
+}
+
+.cl .pp-btn .count {
+  margin-left: 8px;
+  min-width: 20px;
+  padding: 0 6px;
+  background: var(--acc-ink);
+  color: var(--acc);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cl-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cl-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 64px 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cl-member:last-child {
+  border-bottom: 0;
+}
+
+.cl-member-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.cl-member-link:hover {
+  text-decoration: none;
+}
+
+.cl-member-link:hover b {
+  color: var(--acc-text);
+}
+
+.cl-member-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.cl-member-text b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cl-member-text small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+}
+
+.cl-member-hours,
+.cl-member-date {
+  font-size: 0.76rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cl-sub {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.cl-territory {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cl-plot {
+  width: 100%;
+  height: clamp(190px, 32vw, 300px);
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.cl-plot polygon {
+  cursor: default;
+  transition: fill-opacity var(--fast) linear;
+}
+
+.cl-plot-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.cl-regions {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cl-regions li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--fast) linear;
+}
+
+.cl-regions li:last-child {
+  border-bottom: 0;
+}
+
+.cl-regions li.is-active {
+  background: var(--acc-soft);
+}
+
+.cl-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.cl-region-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.cl-region-text b {
+  overflow-wrap: anywhere;
+}
+
+.cl-region-text small {
+  font-size: 0.78rem;
+}
+
+.cl-base {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--acc-line);
+  background: var(--acc-soft);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.cl-base:hover {
+  text-decoration: none;
+  border-color: var(--acc);
+}
+
+.cl-base span {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  line-height: 1.3;
+}
+
+.cl-h-link {
+  margin-left: auto;
+  font-family: var(--font);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cl-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+}
+
+.cl-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cl-facts dt {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+.cl-facts dd {
+  margin: 0;
+  text-align: right;
+  font-size: 0.92rem;
+}
+
+/* ---- редактор ------------------------------------------------------------- */
+
+.cl-edit-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cl-edit-title h1 {
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  overflow-wrap: anywhere;
+}
+
+.cl-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.cl-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.cl-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--dim);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--fast) linear;
+}
+
+.cl-tab:hover {
+  color: var(--text);
+}
+
+.cl-tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--acc, var(--link));
+}
+
+.cl-tab .num {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--faint);
+}
+
+.cl-edit-body {
+  border-top-width: 1px;
+}
+
+.cl-form {
+  gap: 18px;
+  max-width: 720px;
+}
+
+.cl-narrow {
+  max-width: 640px;
+}
+
+.cl-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 14px;
+}
+
+.cl-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cl-color {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: var(--c);
+  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
+  cursor: pointer;
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.cl-color:hover {
+  transform: translateY(-1px);
+}
+
+.cl-color[aria-pressed='true'],
+.cl-color.is-on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.cl-color.is-plain {
+  background: linear-gradient(135deg, transparent 46%, var(--redstone) 46% 54%, transparent 54%), var(--c);
+}
+
+.cl-color.is-custom:not(.is-on) {
+  background: conic-gradient(#ff5a4f, #f2c14e, #8ad45a, #4aedd9, #6c9dff, #e46cff, #ff5a4f);
+}
+
+.cl-color input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cl-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.cl-preview-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cl-card-preview {
+  max-width: 340px;
+  pointer-events: none;
+}
+
+.cl-base-fields {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cl-base-fields .field {
+  width: 104px;
+}
+
+.cl-invite .input {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+
+.cl-manage {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cl-manage > li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cl-manage > li:last-child {
+  border-bottom: 0;
+}
+
+.cl-manage .cl-member-link {
+  flex: 1 1 200px;
+}
+
+.cl-request-text {
+  flex: 1 0 100%;
+  order: 3;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--slot);
+  border-left: 2px solid var(--acc-line);
+  color: var(--dim);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---- узкий экран ------------------------------------------------------------ */
+
+@media (max-width: 760px) {
+  .cl-toolbar {
+    gap: 10px;
+  }
+
+  .cl-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .cl-count {
+    margin-left: 0;
+  }
+
+  .cl-member {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cl-member-hours,
+  .cl-member-date {
+    display: none;
+  }
+
+  .cl-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .cl-preview {
+    flex-wrap: wrap;
+  }
+
+  .cl-regions li {
+    flex-wrap: wrap;
+  }
+
+  .cl .player-state {
+    flex-wrap: wrap;
+  }
+}
+
+/* Плитки: пустые клетки последней строки остаются пустыми, а не заливаются цветом клана. */
+.cl .pp-tiles {
+  gap: 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--acc-line);
+  border-left: 1px solid var(--acc-line);
+}
+
+.cl .pp-tile {
+  border-right: 1px solid var(--acc-line);
+  border-bottom: 1px solid var(--acc-line);
+}
+
+/* Страница клана в редакторе: форма слева, превью карточки каталога справа. */
+.cl-edit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+  align-items: start;
+}
+
+.cl-edit-aside {
+  position: sticky;
+  top: calc(var(--topbar-h) + 16px);
+  order: 2;
+}
+
+.cl-edit-grid .cl-form {
+  max-width: none;
+}
+
+.cl-wide {
+  max-width: none;
+}
+
+.cl-manage > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.cl-manage > li .badge {
+  justify-self: start;
+}
+
+.cl-manage .clan-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.cl-manage > li.cl-request {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.cl-manage > li.cl-request .cl-request-text {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+@media (max-width: 960px) {
+  .cl-edit-grid {
+    grid-template-columns: 1fr;
+  }
+  .cl-edit-aside {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .cl-manage > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cl-manage .clan-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}

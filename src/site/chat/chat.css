@@ -1,0 +1,1619 @@
+/* ============================================================================
+   Чат: общий вид для чата сервера, клановых чатов, личных сообщений и виджетов.
+   Токены сайта, углы без скруглений, шрифт заголовков — Unbounded, данные — mono.
+   ========================================================================= */
+
+/* ---- цвета Minecraft ------------------------------------------------------ */
+
+.mc {
+  color: var(--mc);
+}
+
+[data-theme='light'] .mc {
+  color: color-mix(in srgb, var(--mc) 58%, #000);
+}
+
+.mc.b {
+  font-weight: 700;
+}
+.mc.i {
+  font-style: italic;
+}
+.mc.u {
+  text-decoration: underline;
+}
+.mc.s {
+  text-decoration: line-through;
+}
+
+/* ---- каркас комнаты -------------------------------------------------------- */
+
+.cm-room {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.cm-room.is-pinned {
+  height: var(--pane-h, 70dvh);
+}
+
+.cm-room.is-inline {
+  height: min(560px, 74dvh);
+  border: 0;
+  background: transparent;
+}
+
+.cm-room-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cm-room-head h1 {
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  line-height: 1.1;
+  margin: 0;
+}
+
+.cm-room-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  color: var(--dim);
+}
+
+.cm-room-hint {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+.cm-banner {
+  padding: 6px 18px;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--gold) 16%, var(--panel));
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line));
+}
+
+/* ---- лента ----------------------------------------------------------------- */
+
+.cm-thread {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cm-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  padding: 6px 0 10px;
+}
+
+.cm-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.cm-inner {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.cm-older {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+}
+
+.cm-older button,
+.cm-spin {
+  font-size: 0.78rem;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cm-older button:hover {
+  color: var(--text);
+}
+
+.cm-state,
+.cm-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--dim);
+  font-size: 0.9rem;
+}
+
+.cm-empty b,
+.cm-state b {
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: 1.02rem;
+  color: var(--text);
+}
+
+.cm-day {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 6px;
+}
+
+.cm-day time {
+  padding: 2px 12px;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.cm-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 18px 4px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--redstone);
+}
+
+.cm-new::before,
+.cm-new::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--redstone) 55%, transparent);
+}
+
+/* ---- сообщение: комната ---------------------------------------------------- */
+
+.cm {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 7px 18px 5px;
+  scroll-margin: 60px;
+}
+
+.cm-v-compact {
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 4px 4px;
+}
+
+.cm.is-joined {
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+
+.cm:hover,
+.cm.is-open {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.cm.is-flash {
+  animation: cm-flash 1.4s ease-out;
+}
+
+@keyframes cm-flash {
+  0%,
+  45% {
+    background: color-mix(in srgb, var(--link) 22%, transparent);
+  }
+}
+
+.cm.is-mention {
+  background: color-mix(in srgb, var(--gold) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.cm.is-hidden {
+  opacity: 0.55;
+}
+
+.cm.is-sending .cm-body {
+  opacity: 0.6;
+}
+
+.cm-gutter {
+  padding-top: 2px;
+}
+
+.cm-v-compact .cm-gutter {
+  padding-top: 1px;
+}
+
+.cm-gutter a {
+  display: block;
+}
+
+.cm-hour {
+  display: block;
+  padding-top: 5px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--faint);
+  text-align: right;
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+.cm:hover .cm-hour,
+.cm.is-open .cm-hour {
+  opacity: 1;
+}
+
+.cm-main {
+  min-width: 0;
+}
+
+.cm-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  line-height: 1.35;
+}
+
+.cm-head time {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--faint);
+}
+
+.cm-nick {
+  font-weight: 650;
+  font-size: 0.94rem;
+  color: hsl(var(--h) 58% 70%);
+  overflow-wrap: anywhere;
+}
+
+[data-theme='light'] .cm-nick {
+  color: hsl(var(--h) 62% 28%);
+}
+
+.cm-nick:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cm-tag {
+  display: inline-flex;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  align-self: baseline;
+}
+
+.cm-flag {
+  align-self: center;
+  padding: 0 5px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  color: var(--dim);
+  border: 1px solid var(--line-strong);
+}
+
+.cm-flag.is-warn {
+  margin-left: 8px;
+  color: var(--redstone);
+  border-color: color-mix(in srgb, var(--redstone) 55%, transparent);
+}
+
+.cm-body {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cm-v-compact .cm-body {
+  font-size: 0.9rem;
+}
+
+.cm-v-compact .cm-head time {
+  display: none;
+}
+
+.cm-sending {
+  font-size: 0.72rem;
+  color: var(--faint);
+}
+
+.cm-mention {
+  padding: 0 3px;
+  color: var(--link);
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+  font-weight: 600;
+}
+
+.cm-mention.is-me {
+  color: #0b0c0b;
+  background: var(--gold);
+}
+
+.cm-mention:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--link) 28%, transparent);
+}
+
+.cm-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--link) 50%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.cm-quote {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+  margin: 2px 0 3px;
+  padding: 1px 0 1px 9px;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--line-strong);
+  cursor: pointer;
+}
+
+.cm-quote.is-static {
+  cursor: default;
+}
+
+button.cm-quote:hover {
+  border-left-color: var(--link);
+}
+
+.cm-quote b {
+  flex: none;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cm-quote span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- заглушение и ошибки отправки ---------------------------------------- */
+
+.cm-mutes,
+.cm-fail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--dim);
+}
+
+.cm-fail {
+  color: var(--redstone);
+}
+
+.cm-mutes button,
+.cm-fail button {
+  padding: 2px 8px;
+  font-size: 0.76rem;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+}
+
+.cm-mutes button:hover,
+.cm-fail button:hover {
+  border-color: var(--link);
+}
+
+/* ---- личные сообщения: пузыри --------------------------------------------- */
+
+.cm-v-dm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 2px 16px;
+}
+
+.cm-v-dm.is-own {
+  align-items: flex-end;
+}
+
+.cm-v-dm:hover,
+.cm-v-dm.is-open {
+  background: none;
+}
+
+.cm-bubble {
+  max-width: min(78%, 560px);
+  min-width: 0;
+  padding: 8px 12px 5px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.cm-v-dm.is-own .cm-bubble {
+  background: color-mix(in srgb, var(--cta) 24%, var(--panel));
+  border-color: color-mix(in srgb, var(--cta) 55%, var(--line));
+}
+
+.cm-v-dm.is-deleted .cm-bubble {
+  background: none;
+  border-style: dashed;
+}
+
+.cm-meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 1px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--faint);
+}
+
+.cm-read {
+  color: var(--link);
+}
+
+/* ---- поле ввода ------------------------------------------------------------- */
+
+.cm-composer {
+  position: relative;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.cm-row {
+  display: flex;
+  align-items: flex-end;
+}
+
+/* One field: tools on the left, text, send on the right — all on one baseline at the bottom. */
+.cm-field {
+  --cm-h: 40px;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 3px;
+  background: var(--slot);
+  border: 1px solid var(--line-strong);
+  cursor: text;
+}
+
+.cm-field:focus-within {
+  border-color: var(--link);
+}
+
+.cm-tool {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--cm-h);
+  height: var(--cm-h);
+  padding: 0;
+  color: var(--dim);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.cm-tool:hover:not(:disabled),
+.cm-tool.is-on {
+  color: var(--text);
+  background: var(--slot-hi);
+}
+
+.cm-tool.is-on {
+  color: var(--link);
+}
+
+.cm-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cm-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--cm-h);
+  max-height: 132px;
+  padding: 9px 6px;
+  font-size: 16px;
+  line-height: 22px;
+  resize: none;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.cm-input::placeholder {
+  color: var(--faint);
+}
+
+.cm-send {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: var(--cm-h);
+  height: var(--cm-h);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--cta-ink, #fff);
+  background: var(--cta);
+  border: 0;
+  cursor: pointer;
+}
+
+.cm-send:hover:not(:disabled) {
+  background: var(--cta-hi, var(--cta));
+}
+
+.cm-send:disabled {
+  color: var(--faint);
+  background: var(--slot-hi);
+  cursor: default;
+}
+
+.cm-send-label {
+  display: inline;
+}
+
+@media (max-width: 760px), (hover: none) {
+  .cm-send {
+    width: var(--cm-h);
+    padding: 0;
+  }
+  .cm-send-label {
+    display: none;
+  }
+}
+
+.cm-replying {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 6px 8px 6px 10px;
+  font-size: 0.82rem;
+  color: var(--dim);
+  background: var(--slot);
+  border-left: 3px solid var(--link);
+}
+
+.cm-replying-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.cm-replying-text b {
+  flex: none;
+  color: var(--text);
+}
+
+.cm-replying-text span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-replying button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cm-replying button:hover {
+  color: var(--text);
+}
+
+.cm-suggest {
+  position: absolute;
+  left: 14px;
+  bottom: calc(100% - 4px);
+  z-index: 6;
+  width: min(300px, calc(100% - 28px));
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+}
+
+.cm-suggest button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 4px 10px;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cm-suggest button:hover,
+.cm-suggest button.is-active {
+  background: var(--slot-hi);
+}
+
+.cm-suggest small {
+  margin-left: auto;
+  font-family: var(--font);
+  font-size: 0.7rem;
+  color: var(--faint);
+}
+
+.cm-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--faint);
+}
+
+.cm-dot.on {
+  background: var(--emerald);
+}
+
+.cm-count,
+.cm-error {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  text-align: right;
+  color: var(--faint);
+}
+
+.cm-count.is-over,
+.cm-error {
+  color: var(--redstone);
+  text-align: left;
+}
+
+.cm-locked {
+  padding: 16px 18px;
+  font-size: 0.9rem;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+}
+
+/* ---- кнопка «к новым» ------------------------------------------------------- */
+
+.cm-jump {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 38px;
+  height: 38px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+}
+
+.cm-jump:hover {
+  background: var(--slot-hi);
+}
+
+.cm-jump.is-new {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  padding: 0 16px;
+  font-size: 0.84rem;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--cta-ink);
+  background: var(--cta);
+  border-color: var(--cta-lip);
+  box-shadow: inset 0 -3px 0 var(--cta-lip);
+}
+
+/* ---- виджеты и ленты без своей прокрутки ------------------------------------ */
+
+.cm-lines .cm-day {
+  padding: 6px 0 2px;
+}
+
+.cm-lines .cm-day time {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.cm-letters {
+  display: flex;
+  flex-direction: column;
+}
+
+.cm-letters .cm {
+  padding-inline: 4px;
+}
+
+/* ---- широкие экраны --------------------------------------------------------- */
+
+
+/* ---- телефон: комната занимает экран между шапкой и нижней панелью ---------- */
+
+@media (hover: none) {
+  .cm-hour {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .cm-room.is-pinned,
+  .msg-panes.msg-open > .msg-thread.cm-room {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--pane-top, 64px);
+    height: var(--pane-h, 70dvh);
+    z-index: 30;
+    border-width: 1px 0 0;
+  }
+
+  body:has(.cm-room.is-pinned) .foot,
+  body:has(.msg-panes.msg-open) .foot {
+    display: none;
+  }
+
+  body:has(.cm-room.is-pinned) .page,
+  body:has(.msg-panes.msg-open) .page {
+    padding-block: 0;
+  }
+
+  body:has(.msg-panes.msg-open) .pagehead {
+    display: none;
+  }
+
+  .cm-room-head {
+    padding: 10px 14px 8px;
+  }
+
+  .cm-room-hint {
+    display: none;
+  }
+
+  .cm {
+    padding-inline: 12px;
+    column-gap: 10px;
+  }
+
+  .cm-v-dm {
+    padding-inline: 10px;
+  }
+
+  .cm-bubble {
+    max-width: 86%;
+  }
+
+  .cm-composer {
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  html.kb-open .cm-composer {
+    padding-bottom: 8px;
+  }
+}
+
+html.kb-open .tabbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm.is-flash {
+    animation: none;
+  }
+}
+
+/* ---- меню сообщения: правая кнопка мыши, долгое нажатие ---------------------- */
+
+.cm.has-menu {
+  -webkit-touch-callout: none;
+}
+
+@media (hover: none) {
+  .cm.has-menu {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+.cmenu {
+  position: fixed;
+  z-index: 90;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  animation: cmenu-in 90ms ease-out;
+}
+
+@keyframes cmenu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+.cmenu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(0 0 0 / 0.42);
+}
+
+.cmenu.is-sheet {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  border-width: 1px 0 0;
+  animation: cmenu-up 140ms ease-out;
+}
+
+@keyframes cmenu-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+.cmenu-react {
+  display: flex;
+  gap: 2px;
+  padding: 2px 2px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cmenu-react button,
+.cmenu-grid button {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-width: 30px;
+  height: 34px;
+  font-size: 1.15rem;
+  line-height: 1;
+  background: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.cmenu-react button:hover,
+.cmenu-grid button:hover {
+  background: var(--slot-hi);
+}
+
+.cmenu-react button.is-on,
+.cmenu-grid button.is-on {
+  background: color-mix(in srgb, var(--link) 18%, transparent);
+  border-color: color-mix(in srgb, var(--link) 50%, transparent);
+}
+
+.cmenu-more {
+  font-family: var(--mono);
+  font-size: 1rem !important;
+  color: var(--dim);
+}
+
+.cmenu-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  padding: 0 2px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cmenu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cmenu.is-sheet .cmenu-item {
+  min-height: 46px;
+  font-size: 1rem;
+}
+
+.cmenu.is-sheet .cmenu-react button {
+  height: 44px;
+  font-size: 1.4rem;
+}
+
+.cmenu-item:hover,
+.cmenu-item:focus-visible {
+  background: var(--slot-hi);
+  outline: none;
+}
+
+.cmenu-item.is-danger {
+  color: var(--redstone);
+}
+
+/* ---- реакции под сообщением -------------------------------------------------- */
+
+.creacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.creact {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: var(--slot);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.creact span {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.creact b {
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: 0.74rem;
+}
+
+.creact:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.creact.is-mine {
+  background: color-mix(in srgb, var(--link) 16%, var(--slot));
+  border-color: color-mix(in srgb, var(--link) 55%, var(--line));
+}
+
+.creact:disabled {
+  cursor: default;
+}
+
+.cm-v-dm .creacts {
+  max-width: min(78%, 560px);
+}
+
+/* ---- системные строки бесед ------------------------------------------------- */
+
+.cm-system {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 18px;
+  font-size: 0.78rem;
+  color: var(--dim);
+  text-align: center;
+}
+
+.cm-system b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cm-system time {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  color: var(--faint);
+}
+
+/* ---- вложения --------------------------------------------------------------- */
+
+.cfiles {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  max-width: 440px;
+}
+
+.cfiles:empty {
+  display: none;
+}
+
+.cfiles-grid {
+  display: grid;
+  gap: 3px;
+}
+
+.cfiles-grid.n2,
+.cfiles-grid.n4 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.cfiles-grid.n3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.cfile-cell {
+  position: relative;
+  min-width: 0;
+}
+
+.cfiles-grid.n1 .cfile-cell {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.cfile-star {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  border: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.cfile-cell:hover .cfile-star,
+.cfile-star:focus-visible,
+.cfile-star.is-on {
+  opacity: 1;
+}
+
+.cfile-star.is-on {
+  color: var(--gold, #f5c542);
+}
+
+.cfile-star:hover {
+  background: rgb(0 0 0 / 0.75);
+}
+
+@media (hover: none) {
+  .cfile-star {
+    opacity: 0.9;
+  }
+}
+
+.cfile-pic {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  cursor: zoom-in;
+}
+
+.cfile-pic img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  object-fit: cover;
+}
+
+.cfiles-grid:not(.n1) .cfile-pic img {
+  aspect-ratio: 1 / 1 !important;
+  height: 100%;
+}
+
+.cfiles-grid.n1 .cfile-pic {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.cfiles-grid.n1 .cfile-pic img {
+  width: auto;
+  max-width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+}
+
+.cfile-gif {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 0 5px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.cfile-video {
+  width: 100%;
+  max-height: 360px;
+  background: #000;
+  border: 1px solid var(--line);
+}
+
+.cfile-audio {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.cfile-audio audio {
+  width: 100%;
+  height: 36px;
+}
+
+.cfile-name {
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.cfile-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.cfile-card:hover {
+  border-color: var(--link);
+  text-decoration: none;
+}
+
+.cfile-ext {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--cta-ink);
+  background: var(--cta);
+}
+
+.cfile-meta {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.cfile-meta b {
+  font-weight: 600;
+  font-size: 0.86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cfile-meta small {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--faint);
+}
+
+.cm-bubble .cfiles {
+  margin: 2px 0 4px;
+}
+
+.cm-bubble.is-media {
+  padding: 4px 4px 3px;
+}
+
+.cm-bubble.is-media .cm-meta {
+  padding: 0 6px;
+}
+
+/* ---- просмотр картинки ------------------------------------------------------ */
+
+.cview {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 56px 16px 72px;
+  background: rgb(0 0 0 / 0.88);
+}
+
+.cview > img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+.cview-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  color: #fff;
+  font-size: 0.86rem;
+}
+
+.cview-bar span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cview-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 72px;
+  font-size: 2.2rem;
+  color: #fff;
+  background: rgb(255 255 255 / 0.08);
+  border: 0;
+  cursor: pointer;
+}
+
+.cview-nav:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.cview-nav.is-prev {
+  left: 8px;
+}
+
+.cview-nav.is-next {
+  right: 8px;
+}
+
+/* ---- поле ввода: файлы и GIF ------------------------------------------------ */
+
+.cm-composer.is-drag {
+  outline: 2px dashed var(--link);
+  outline-offset: -6px;
+}
+
+.cm-queue {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0 0 2px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.cm-qitem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  max-width: 230px;
+  padding: 5px 30px 5px 5px;
+  overflow: hidden;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.cm-qitem.is-failed {
+  border-color: var(--redstone);
+}
+
+.cm-qitem img,
+.cm-qext {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+}
+
+.cm-qext {
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--cta-ink);
+  background: var(--cta);
+}
+
+.cm-qname {
+  display: grid;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+
+.cm-qname b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-qname small {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--faint);
+}
+
+.cm-qitem.is-failed small {
+  color: var(--redstone);
+}
+
+.cm-qbar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--link);
+  transition: width 120ms linear;
+}
+
+.cm-qitem > button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cm-qitem > button:hover {
+  color: var(--text);
+}
+
+/* ---- панель GIF -------------------------------------------------------------- */
+
+.cgif {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-width: 440px;
+  height: min(440px, 60dvh);
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+}
+
+.cgif-top {
+  display: grid;
+  gap: 8px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cgif-top .input {
+  width: 100%;
+}
+
+.cgif-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.cgif-tabs button {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--dim);
+  background: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.cgif-tabs button[aria-selected='true'] {
+  color: var(--text);
+  background: var(--slot);
+  border-color: var(--line);
+}
+
+.cgif-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+
+.cgif-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 6px;
+  align-items: start;
+}
+
+.cgif-col {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.cgif-item {
+  position: relative;
+}
+
+.cgif-pick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: var(--slot);
+  border: 0;
+  cursor: pointer;
+}
+
+.cgif-pick img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cgif-pick:hover img {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
+.cgif-star {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.5);
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cgif-item:hover .cgif-star,
+.cgif-star.is-on,
+.cgif-star:focus-visible {
+  opacity: 1;
+}
+
+.cgif-star.is-on {
+  color: var(--gold);
+}
+
+@media (hover: none) {
+  .cgif-star {
+    opacity: 1;
+  }
+}
+
+.cgif-note {
+  margin: 12px 4px;
+  font-size: 0.84rem;
+  color: var(--dim);
+  text-align: center;
+}
+
+.cgif-credit {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 0.66rem;
+  color: var(--faint);
+  text-align: right;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 760px) {
+  .cgif {
+    left: 0;
+    right: 0;
+    max-width: none;
+  }
+}
+
+/* ---- комната на всю панель (вкладка клана в сообщениях) ---------------------- */
+
+.cm-room.is-fill {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}

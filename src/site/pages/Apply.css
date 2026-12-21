@@ -1,0 +1,106 @@
+/* ============================================================================
+   Заявка: регистрация и переписка с администрацией
+   ========================================================================= */
+
+.apply-guest {
+  width: 100%;
+  max-width: 460px;
+  margin: 8px auto 0;
+}
+
+.apply-guest-lead {
+  font-size: 0.9rem;
+}
+
+.apply-intro {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.apply-filed {
+  border-top: 2px solid var(--line);
+  padding-top: 8px;
+}
+
+/* Список писем: строки-разделители, прокрутка только внутри списка. */
+.apply-letters {
+  max-height: 56vh;
+  min-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--slot);
+}
+
+.apply-letters-empty {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+/* Строка письма — блок, а не строка списка: текст переносится. */
+.apply-letters > .apply-letter {
+  display: block;
+  align-items: initial;
+  gap: 0;
+  padding: 9px 10px;
+  border-left: 4px solid transparent;
+  min-width: 0;
+}
+
+.apply-letters > .apply-letter.mine {
+  border-left-color: var(--diamond);
+  background: var(--panel);
+}
+
+.apply-letters > .apply-letter.staff {
+  border-left-color: var(--gold);
+  background: var(--panel-2);
+}
+
+.apply-letter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+
+.apply-letter-who {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.apply-letter-who b {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.apply-letter-head time {
+  flex: none;
+  font-size: 0.72rem;
+}
+
+.apply-letter-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.apply-composer {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 760px) {
+  .apply-letters {
+    max-height: 46vh;
+    min-height: 140px;
+  }
+}

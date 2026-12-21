@@ -1,0 +1,1026 @@
+/* Объявления. Префикс mkt-: имена со словами ad/ads/banner/promo режет блокировщик рекламы. */
+
+.mkt-glyph {
+  display: inline-block;
+  flex: none;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+
+.mkt-glyph.is-blank {
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+/* ---- фильтры ------------------------------------------------------------ */
+
+.mkt-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mkt-kinds {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mkt-kinds::-webkit-scrollbar {
+  display: none;
+}
+
+.mkt-kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mkt-kinds button .num {
+  font-size: 0.74rem;
+  opacity: 0.7;
+}
+
+.mkt-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mkt-filter-row .select {
+  width: auto;
+  min-width: 0;
+  max-width: 230px;
+}
+
+.mkt-search {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  color: var(--faint);
+}
+
+.mkt-search:focus-within {
+  border-color: var(--diamond);
+}
+
+.mkt-search input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.mkt-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mkt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.mkt-chip:hover {
+  border-color: var(--redstone);
+}
+
+.mkt-total {
+  font-size: 0.84rem;
+  margin: -4px 0 -6px;
+}
+
+.mkt-refusal {
+  border-color: var(--gold);
+}
+
+/* ---- сетка карточек ----------------------------------------------------- */
+
+.mkt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  transition: opacity var(--fast, 0.15s) linear;
+}
+
+.mkt-grid.is-loading {
+  opacity: 0.55;
+}
+
+.mkt-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--fast, 0.15s) linear, transform var(--fast, 0.15s) ease;
+}
+
+a.mkt-card:hover,
+a.mkt-card:focus-visible {
+  border-color: var(--line-strong, var(--edge-light));
+  background: var(--panel-2);
+  transform: translateY(-2px);
+  text-decoration: none;
+}
+
+.mkt-card {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+a.mkt-author:hover,
+a.mkt-author:focus-visible {
+  text-decoration: none;
+}
+
+a.mkt-card:focus-visible {
+  outline: 2px solid var(--diamond);
+  outline-offset: 2px;
+}
+
+.mkt-card.is-off {
+  opacity: 0.72;
+}
+
+.mkt-cover {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--slot);
+  border-bottom: 1px solid var(--line);
+}
+
+.mkt-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mkt-cover-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+  background:
+    radial-gradient(circle at 50% 55%, rgba(255, 255, 255, 0.05), transparent 65%),
+    var(--slot);
+}
+
+.mkt-cover .mkt-kind {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+}
+
+.mkt-cover-count {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 0.72rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.mkt-cover-state {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+  background: var(--gold);
+}
+
+.mkt-cover-state.is-stop {
+  background: var(--redstone);
+}
+
+.mkt-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mkt-card-cat {
+  font-size: 0.72rem;
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mkt-card-title {
+  font-size: 0.98rem;
+  font-weight: 650;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mkt-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 0.8rem;
+  color: var(--dim);
+  min-width: 0;
+}
+
+.mkt-card-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.mkt-card-saves {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--faint);
+}
+
+.mkt-card-saves.is-mine {
+  color: var(--redstone);
+}
+
+/* ---- цена --------------------------------------------------------------- */
+
+.mkt-price {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.92rem;
+  color: var(--text);
+  min-width: 0;
+}
+
+.mkt-price b {
+  font-weight: 800;
+  color: var(--diamond);
+}
+
+.mkt-price-name {
+  color: var(--dim);
+}
+
+.mkt-price-stacks {
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+.mkt-price.is-word {
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.mkt-price.is-big {
+  font-size: 1.25rem;
+  gap: 8px;
+}
+
+.mkt-price.is-big b {
+  font-size: 1.6rem;
+}
+
+/* ---- страница объявления ------------------------------------------------ */
+
+.mkt-item-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.mkt-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mkt-gallery-main {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--slot);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.mkt-gallery-main img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.mkt-gallery-thumbs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.mkt-gallery-thumbs button {
+  flex: none;
+  width: 76px;
+  height: 58px;
+  padding: 0;
+  border: 2px solid transparent;
+  background: var(--slot);
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.mkt-gallery-thumbs button.on {
+  border-color: var(--gold);
+  opacity: 1;
+}
+
+.mkt-gallery-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mkt-gallery-empty {
+  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  color: var(--faint);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.05), transparent 70%),
+    var(--slot);
+  border: 1px solid var(--line);
+}
+
+.mkt-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.mkt-summary-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mkt-summary-badges a.badge {
+  text-decoration: none;
+}
+
+.mkt-item-title {
+  font-family: var(--display, var(--font));
+  font-size: 1.6rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.mkt-price-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.mkt-price-note {
+  color: var(--dim);
+  font-size: 0.88rem;
+}
+
+.mkt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mkt-actions .btn .num {
+  margin-left: 2px;
+  opacity: 0.8;
+}
+
+.mkt-actions-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.mkt-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.mkt-author:hover {
+  border-color: var(--line-strong, var(--edge-light));
+}
+
+.mkt-author span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mkt-author small {
+  font-size: 0.8rem;
+}
+
+.mkt-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.mkt-facts dt {
+  color: var(--faint);
+}
+
+.mkt-facts dd {
+  margin: 0;
+  color: var(--dim);
+}
+
+.mkt-goods {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mkt-goods li + li {
+  border-top: 1px solid var(--line);
+}
+
+.mkt-goods a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mkt-goods a:hover {
+  background: var(--panel-2);
+}
+
+.mkt-goods-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mkt-goods-count {
+  font-weight: 700;
+}
+
+.mkt-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.mkt-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mkt-place-row code {
+  padding: 3px 8px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.mkt-subhead {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.mkt-removed {
+  border-color: var(--redstone);
+}
+
+.mkt-mine-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mkt-mine-cell > .mkt-card {
+  flex: 1;
+}
+
+.mkt-mine-reason {
+  font-size: 0.82rem;
+  color: var(--redstone);
+}
+
+/* ---- диалоги ------------------------------------------------------------ */
+
+.mkt-report-reasons,
+.mkt-reason-options,
+.mkt-close-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.mkt-radio,
+.mkt-reason-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: var(--slot);
+  color: var(--dim);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.mkt-radio input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mkt-radio.on,
+.mkt-reason-options button.on {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--edge-dark);
+}
+
+.mkt-radio:focus-within {
+  outline: 2px solid var(--diamond);
+}
+
+.mkt-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.88);
+  outline: 0;
+}
+
+.mkt-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.mkt-lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.mkt-lightbox-nav.is-prev {
+  left: 8px;
+}
+
+.mkt-lightbox-nav.is-next {
+  right: 8px;
+}
+
+.mkt-lightbox-count {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 0.85rem;
+}
+
+.mkt-lightbox-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: #fff;
+}
+
+/* ---- форма -------------------------------------------------------------- */
+
+.mkt-edit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 14px;
+  align-items: start;
+}
+
+.mkt-form {
+  min-width: 0;
+}
+
+.mkt-preview {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mkt-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mkt-cats button {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: var(--slot);
+  color: var(--dim);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.mkt-cats button:hover {
+  color: var(--text);
+}
+
+.mkt-cats button.on {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--edge-dark);
+  font-weight: 700;
+}
+
+.mkt-goods-edit {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mkt-goods-edit li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.mkt-count input {
+  width: 96px;
+}
+
+.mkt-count.is-wide input {
+  width: 120px;
+  font-size: 1.05rem;
+}
+
+.mkt-stacks {
+  min-width: 70px;
+  font-size: 0.8rem;
+}
+
+.mkt-add-item {
+  align-self: flex-start;
+}
+
+.mkt-picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mkt-picker-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--faint);
+}
+
+.mkt-picker-field .input {
+  flex: 1;
+}
+
+.mkt-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.mkt-picker-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mkt-picker-list button.on {
+  background: var(--select);
+}
+
+.mkt-picker-list small {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 0.72rem;
+}
+
+.mkt-picker-none {
+  padding: 8px;
+  color: var(--faint);
+  font-size: 0.86rem;
+}
+
+.mkt-currencies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mkt-currencies button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 5px;
+  border: 1px solid var(--line);
+  background: var(--slot);
+  color: var(--dim);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.mkt-currencies button.on {
+  color: var(--text);
+  border-color: var(--diamond);
+  box-shadow: inset 0 0 0 1px var(--diamond);
+}
+
+.mkt-price-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mkt-times {
+  color: var(--faint);
+  font-size: 1.1rem;
+}
+
+.mkt-price-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.mkt-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  padding: 2px;
+  border: 2px dashed transparent;
+}
+
+.mkt-photos.is-over {
+  border-color: var(--diamond);
+}
+
+.mkt-photo {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 4 / 3;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.mkt-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mkt-photo-cover {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 1px 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--gold);
+}
+
+.mkt-photo-tools {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 3px;
+}
+
+.mkt-photo-tools button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+.mkt-photo-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mkt-photo-add {
+  aspect-ratio: 4 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px dashed var(--line);
+  background: var(--slot);
+  color: var(--dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mkt-photo-add:hover {
+  border-color: var(--diamond);
+  color: var(--text);
+}
+
+.mkt-coords {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mkt-coords .select {
+  width: auto;
+}
+
+.mkt-axis {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mkt-axis span {
+  color: var(--faint);
+}
+
+.mkt-axis input {
+  width: 96px;
+}
+
+/* ---- узкие экраны ------------------------------------------------------- */
+
+@media (max-width: 1000px) {
+  .mkt-edit-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .mkt-preview {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .mkt-item-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .mkt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .mkt-card-body {
+    padding: 8px 9px 10px;
+  }
+
+  .mkt-card-title {
+    font-size: 0.9rem;
+  }
+
+  .mkt-filter-row .select {
+    flex: 1 1 45%;
+    max-width: none;
+  }
+
+  .mkt-item-title {
+    font-size: 1.3rem;
+  }
+
+  .mkt-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .mkt-submit {
+    position: sticky;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 5;
+    padding: 8px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+
+  .mkt-axis input {
+    width: 72px;
+  }
+}

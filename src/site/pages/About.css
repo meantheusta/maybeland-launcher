@@ -1,0 +1,232 @@
+.about-page {
+  gap: 28px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.about-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 56px;
+  align-items: start;
+}
+
+.about-body {
+  font-size: 1.08rem;
+  line-height: 1.75;
+}
+
+.about-body p + p {
+  margin-top: 1em;
+}
+
+.about-side {
+  position: sticky;
+  top: calc(var(--topbar-h) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 2px solid var(--text);
+}
+
+.side-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.side-title {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.about-addr,
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.about-addr .mono {
+  font-size: 0.76rem;
+}
+
+.about-side .press-wrap {
+  display: flex;
+}
+
+.about-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.about-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-big {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.9rem;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.stat-big .num {
+  font-family: var(--display);
+}
+
+.stat-big .faint {
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.stat-label {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.about-sec {
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.about-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.about-timeline li {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.about-timeline time {
+  font-size: 0.8rem;
+  color: var(--faint);
+  padding-top: 2px;
+}
+
+.about-timeline b {
+  display: block;
+  font-size: 1.05rem;
+  margin-bottom: 4px;
+}
+
+.about-timeline p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.about-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.about-apply {
+  display: flex;
+  padding-top: 8px;
+}
+
+@media (max-width: 960px) {
+  .about-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .about-side {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .about-timeline li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .about-shots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .about-shots .shot-cap {
+    padding: 20px 8px 8px;
+    font-size: 0.78rem;
+  }
+
+  .about-apply .press-wrap,
+  .about-apply .btn {
+    width: 100%;
+  }
+}
+
+/* «Перед игрой»: ссылки на правила, FAQ, моды и фишки */
+
+.about-nav {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.about-nav li:last-child a {
+  border-bottom: 0;
+}
+
+.about-nav a span {
+  flex: 1;
+}
+
+.about-nav a svg:last-child {
+  color: var(--faint);
+  transition: translate 0.15s ease, color 0.15s ease;
+}
+
+.about-nav a:hover {
+  text-decoration: none;
+  color: var(--cta, var(--text));
+}
+
+.about-nav a:hover svg:last-child {
+  color: var(--text);
+  translate: 3px 0;
+}
+

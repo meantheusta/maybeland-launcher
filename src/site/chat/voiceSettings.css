@@ -1,0 +1,371 @@
+/* Окно «Голос и видео», список выбора и меню громкости собеседника. */
+
+.vs-dialog {
+  width: min(640px, 100%);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  outline: none;
+}
+
+.vs-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.vs-head h3 {
+  margin: 0;
+}
+
+.vs-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 16px;
+}
+
+.vs-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vs-sec h4 {
+  margin: 0;
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 1.02rem;
+  letter-spacing: 0.02em;
+  color: var(--dim);
+}
+
+.vs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
+
+.vs-grid .field {
+  min-width: 0;
+}
+
+.vs-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* Режим ввода */
+
+.vs-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vs-mode {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.92rem;
+  transition: border-color 0.1s, background-color 0.1s;
+}
+
+.vs-mode:hover {
+  border-color: var(--edge-light);
+}
+
+.vs-mode input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.vs-mode-box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+}
+
+.vs-mode.is-on {
+  border-color: var(--diamond);
+  background: var(--select);
+}
+
+.vs-mode.is-on .vs-mode-box {
+  border-color: var(--diamond);
+}
+
+.vs-mode.is-on .vs-mode-box::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--diamond);
+}
+
+.vs-mode:has(input:focus-visible) {
+  outline: 2px solid var(--diamond);
+  outline-offset: 1px;
+}
+
+/* Клавиша Push-to-talk */
+
+.vs-key {
+  display: flex;
+  gap: 8px;
+}
+
+.vs-keybtn {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  text-align: left;
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.4),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+
+.vs-keybtn:hover {
+  border-color: var(--edge-light);
+}
+
+.vs-keybtn.is-waiting {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* Проверка и уровень */
+
+.vs-test {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.vs-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vs-error {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--redstone);
+}
+
+.vs-meter {
+  position: relative;
+  height: 28px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.4),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.vs-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--faint);
+  transition: width 0.05s linear;
+}
+
+.vs-meter.is-open .vs-meter-fill {
+  background: var(--emerald);
+}
+
+.vs-meter-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--gold);
+  pointer-events: none;
+}
+
+.vs-meter-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: ew-resize;
+}
+
+.vs-meter-input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: none;
+}
+
+.vs-meter-input::-moz-range-track {
+  height: 100%;
+  background: none;
+}
+
+.vs-meter-input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 28px;
+  background: var(--gold);
+  border: 1px solid var(--edge-dark);
+  box-shadow:
+    inset 2px 2px 0 color-mix(in srgb, var(--gold) 60%, white),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.vs-meter-input::-moz-range-thumb {
+  width: 8px;
+  height: 26px;
+  border-radius: 0;
+  background: var(--gold);
+  border: 1px solid var(--edge-dark);
+}
+
+.vs-meter-input:focus-visible {
+  outline: 2px solid var(--diamond);
+  outline-offset: -2px;
+}
+
+/* Громкость собеседника */
+
+.vcm-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--faint);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+li:hover > .vcm-btn,
+li:focus-within > .vcm-btn,
+.vcm-btn[aria-expanded='true'],
+.vcm-btn.is-custom {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .vcm-btn {
+    opacity: 1;
+  }
+}
+
+.vcm-btn:hover {
+  color: var(--text);
+}
+
+.vcm-btn.is-muted {
+  color: var(--redstone);
+}
+
+.vcm-btn.is-tile {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  margin: 0;
+}
+
+.vcm-pop {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge-light);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.vcm-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.vcm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vcm-val {
+  flex: none;
+  width: 44px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--dim);
+}
+
+.vcm-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .vs-grid,
+  .vs-modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vs-backdrop {
+    padding: 8px;
+  }
+
+  .vs-dialog {
+    max-height: calc(100dvh - 16px);
+  }
+}

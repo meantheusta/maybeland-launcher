@@ -1,0 +1,2694 @@
+/* ============================================================================
+   MaybeLand — «Редстоун»
+   Язык интерфейса Minecraft: бевелы, слоты, пиксельные заголовки.
+   Ни одного border-radius. Глубину задаёт свет: верх-лево светлое,
+   низ-право тёмное. Нажатие переворачивает бевел.
+   ========================================================================= */
+
+/* ---- tokens ------------------------------------------------------------- */
+
+:root {
+  color-scheme: dark;
+
+  --font: 'Onest Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --pixel: 'Tiny5', 'Onest Variable', ui-monospace, monospace;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --bg: #121214;
+  --bg-deep: #0b0b0d;
+  --panel: #1c1c20;
+  --panel-2: #24242a;
+  --slot: #101014;
+  --slot-hi: #2e2e36;
+
+  --edge-light: #43434e;
+  --edge-dark: #07070a;
+  --line: #2e2e36;
+
+  --text: #e9e9ec;
+  --dim: #9b9ba6;
+  --faint: #6b6b77;
+
+  --diamond: #4aedd9;
+  --code: #4aedd9;
+  --gold: #fcd34d;
+  --redstone: #ff4d4d;
+  --emerald: #5ce65c;
+  --lapis: #5b8dff;
+  --ink: #0b0b0d;
+
+  --tip-bg: #100010;
+  --tip-edge: #3a1050;
+
+  --select: rgba(74, 237, 217, 0.18);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #a9a9a9;
+  --bg-deep: #8b8b8b;
+  --panel: #c6c6c6;
+  --panel-2: #d2d2d2;
+  --slot: #8b8b8b;
+  --slot-hi: #e2e2e2;
+
+  --edge-light: #ffffff;
+  --edge-dark: #565656;
+  --line: #a0a0a0;
+
+  --text: #191919;
+  --dim: #454545;
+  --faint: #6b6b6b;
+
+  --diamond: #0b7268;
+  --code: #07564e;
+  --gold: #a86f00;
+  --redstone: #c22a2a;
+  --emerald: #1d7d1d;
+  --lapis: #1d4fbf;
+  --ink: #0b0b0d;
+
+  --tip-bg: #2a0a3c;
+  --tip-edge: #100010;
+
+  --select: rgba(15, 156, 140, 0.22);
+}
+
+/* ---- reset -------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 var(--font);
+  font-feature-settings: 'ss01' 1;
+}
+
+/* Каркас держит подвал внизу даже на короткой странице. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.page {
+  flex: 1 0 auto;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: var(--diamond);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+figure {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--diamond);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--select);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- bevels ------------------------------------------------------------- */
+
+/* Выступает из поверхности. */
+.bev {
+  box-shadow: none;
+}
+
+/* Вдавлено в поверхность. */
+.sunk {
+  box-shadow: none;
+}
+
+/* ---- typography --------------------------------------------------------- */
+
+/* Заголовки — Tiny5: честный пиксель с полноценной кириллицей.
+   Важно: у него один вес (400) и своя сетка, поэтому кегли подняты,
+   а трекинг чуть разжат — на капсе иначе буквы слипаются. */
+.pixel {
+  font-family: var(--pixel);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.12;
+}
+
+h1 {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: clamp(2.2rem, 4.6vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+h2 {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+h3 {
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+
+.brand {
+  font-family: var(--pixel);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+
+.lead {
+  color: var(--dim);
+  font-size: 1.02rem;
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.faint {
+  color: var(--faint);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.84em;
+}
+
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Заголовок панели: капсом, с чертой снизу. */
+.title {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 0.96rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 2px solid var(--line);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.title .aside {
+  margin-left: auto;
+  font-family: var(--font);
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+}
+
+/* ---- panel -------------------------------------------------------------- */
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  padding: 12px;
+}
+
+.panel.flush {
+  padding: 0;
+}
+
+.panel.flush > .title {
+  margin: 0;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel.flush > .body {
+  padding: 12px;
+}
+
+/* ---- layout helpers ----------------------------------------------------- */
+
+.wrap {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+.cols {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  /* Панели не тянутся до высоты соседа: иначе под коротким блоком зияет пустота. */
+  align-items: start;
+}
+
+.c4 {
+  grid-column: span 4;
+}
+.c5 {
+  grid-column: span 5;
+}
+.c6 {
+  grid-column: span 6;
+}
+.c7 {
+  grid-column: span 7;
+}
+.c8 {
+  grid-column: span 8;
+}
+.c12 {
+  grid-column: span 12;
+}
+
+@media (max-width: 900px) {
+  .c4,
+  .c5,
+  .c6,
+  .c7,
+  .c8 {
+    grid-column: span 12;
+  }
+}
+
+/* ---- buttons ------------------------------------------------------------ */
+
+.btn {
+  --face: var(--panel-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  min-height: 36px;
+  background: var(--face);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-family: var(--font);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background-color 0.08s linear;
+}
+
+.btn:hover {
+  --face: var(--slot-hi);
+  text-decoration: none;
+}
+
+.btn:active {
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Главное действие — золотая грань, как кнопка в меню игры. */
+.btn.go {
+  --face: var(--gold);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.btn.go:hover {
+  --face: color-mix(in srgb, var(--gold) 80%, white);
+}
+
+.btn.diamond {
+  --face: var(--diamond);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.btn.diamond:hover {
+  --face: color-mix(in srgb, var(--diamond) 80%, white);
+}
+
+.btn.danger {
+  --face: var(--redstone);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.btn.danger:hover {
+  --face: color-mix(in srgb, var(--redstone) 80%, white);
+}
+
+/* Тихая кнопка: без лица, только бевел. */
+.btn.quiet {
+  --face: transparent;
+  box-shadow: none;
+  border-color: transparent;
+  color: var(--dim);
+  padding: 6px 8px;
+  min-height: 30px;
+}
+
+.btn.quiet:hover {
+  --face: var(--panel-2);
+  border-color: var(--edge-dark);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.btn.sm {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 0.84rem;
+  gap: 6px;
+}
+
+.btn.wide {
+  width: 100%;
+}
+
+/* ---- form --------------------------------------------------------------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field > label,
+.label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--dim);
+  letter-spacing: 0.01em;
+}
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  background: var(--slot);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.92rem;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.4),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.06);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.5;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--faint);
+}
+
+.input:focus,
+.textarea:focus,
+.select:focus {
+  outline: none;
+  border-color: var(--diamond);
+}
+
+.select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 15px,
+    calc(100% - 11px) 15px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 30px;
+}
+
+.hint {
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+/* ---- команда для игры --------------------------------------------------- */
+
+/* Строка команды: моноширинный текст в «слоте» и кнопка копирования. */
+.cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  min-width: 0;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+/* В светлой теме команду читаем на светлом слоте: бирюза на сером тонула. */
+[data-theme='light'] .cmd {
+  background: var(--slot-hi);
+}
+
+.cmd code {
+  flex: 1;
+  min-width: 0;
+  /* Длинные команды лучше переносить целиком: обрезка по краю читается как баг. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--code);
+}
+
+.cmd.sm code {
+  font-size: 0.76rem;
+}
+
+.cmd .btn {
+  flex: none;
+}
+
+/* ---- шаги --------------------------------------------------------------- */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.steps li:last-child {
+  border-bottom: 0;
+}
+
+.steps-n {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  font-family: var(--pixel);
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+/* Чекбокс как кнопка-переключатель. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  user-select: none;
+}
+
+.toggle input {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.4),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.06);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.toggle input:checked {
+  background: var(--emerald);
+  border-color: var(--edge-dark);
+}
+
+.toggle input:checked::after {
+  content: '';
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+/* ---- slots (инвентарь) -------------------------------------------------- */
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 4px;
+}
+
+.slot {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  text-decoration: none;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+
+a.slot:hover,
+button.slot:hover {
+  background: var(--slot-hi);
+  text-decoration: none;
+}
+
+a.slot:hover .head,
+button.slot:hover .head {
+  filter: brightness(1.15);
+}
+
+.empty-slot {
+  aspect-ratio: 1;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+/* ---- head --------------------------------------------------------------- */
+
+.head {
+  --s: 32px;
+  width: var(--s);
+  height: var(--s);
+  display: block;
+  position: relative;
+  overflow: hidden;
+  image-rendering: pixelated;
+  background: var(--slot-hi);
+  flex: none;
+  min-width: var(--s);
+  aspect-ratio: 1;
+}
+
+.head img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.head i {
+  position: absolute;
+  inset: 0;
+  background-size: 800% 800%; /* 64/8 */
+  image-rendering: pixelated;
+}
+
+.head.is-photo img {
+  image-rendering: auto;
+}
+
+.head > img.head-img {
+  position: absolute;
+  inset: 0;
+}
+
+.head.mono {
+  display: grid;
+  place-items: center;
+  font-family: var(--pixel);
+  font-size: calc(var(--s) * 0.52);
+  color: var(--text);
+  background: var(--slot-hi);
+}
+
+/* ---- badges ------------------------------------------------------------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.badge.on {
+  color: var(--ink);
+  background: var(--emerald);
+}
+
+.badge.off {
+  color: var(--ink);
+  background: var(--faint);
+}
+
+.badge.warn {
+  color: var(--ink);
+  background: var(--gold);
+}
+
+.badge.stop {
+  color: var(--ink);
+  background: var(--redstone);
+}
+
+.badge.info {
+  color: var(--ink);
+  background: var(--diamond);
+}
+
+/* ---- status dot --------------------------------------------------------- */
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  background: var(--faint);
+  box-shadow: 0 0 0 2px var(--bg-deep);
+  display: inline-block;
+}
+
+.dot.on {
+  background: var(--emerald);
+}
+.dot.off {
+  background: var(--redstone);
+}
+.dot.wait {
+  background: var(--gold);
+}
+
+/* ---- ping bars ---------------------------------------------------------- */
+
+.ping {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+  flex: none;
+}
+
+.ping i {
+  width: 3px;
+  background: var(--faint);
+  display: block;
+}
+
+.ping i:nth-child(1) {
+  height: 4px;
+}
+.ping i:nth-child(2) {
+  height: 6px;
+}
+.ping i:nth-child(3) {
+  height: 9px;
+}
+.ping i:nth-child(4) {
+  height: 11px;
+}
+.ping i:nth-child(5) {
+  height: 14px;
+}
+
+.ping.good i {
+  background: var(--emerald);
+}
+.ping.ok i:nth-child(n + 3) {
+  background: var(--gold);
+}
+.ping.bad i:nth-child(n + 1) {
+  background: var(--redstone);
+}
+.ping.bad i:nth-child(n + 4) {
+  background: var(--slot-hi);
+}
+
+/* ---- segmented bar ------------------------------------------------------ */
+
+.bars {
+  display: flex;
+  gap: 1px;
+  height: 16px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  padding: 2px;
+}
+
+.bars i {
+  flex: 1;
+  min-width: 0;
+  background: var(--slot-hi);
+  opacity: 0.5;
+}
+
+.bars i.on {
+  background: var(--emerald);
+  opacity: 1;
+}
+
+.bars i.down {
+  background: var(--redstone);
+  opacity: 0.85;
+}
+
+/* ---- tables ------------------------------------------------------------- */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th {
+  text-align: left;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 6px 8px;
+  border-bottom: 2px solid var(--line);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table tbody tr:hover {
+  background: var(--panel-2);
+}
+
+/* Список строк без таблицы. */
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.rows > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.rows > *:last-child {
+  border-bottom: 0;
+}
+
+a.rows-item:hover,
+.rows > a:hover {
+  background: var(--panel-2);
+  text-decoration: none;
+}
+
+/* ---- tooltip (подсказка предмета) --------------------------------------- */
+
+.tipwrap {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 6px 9px;
+  background: var(--tip-bg);
+  border: 2px solid var(--tip-edge);
+  color: #f0e8ff;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s linear;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.tipwrap:hover > .tip,
+.tipwrap:focus-within > .tip {
+  opacity: 1;
+}
+
+/* ---- toast -------------------------------------------------------------- */
+
+.toasts {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 28px));
+}
+
+.toast {
+  padding: 9px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--emerald);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+  font-size: 0.88rem;
+  animation: toast-in 0.12s ease-out;
+}
+
+.toast.error {
+  border-left-color: var(--redstone);
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+/* ---- dialog ------------------------------------------------------------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(0, 0, 0, 0.65);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.dialog {
+  width: min(440px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  padding: 16px;
+}
+
+.dialog h3 {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 1.24rem;
+  margin-bottom: 8px;
+}
+
+.dialog .row {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+/* ---- states ------------------------------------------------------------- */
+
+.loading,
+.empty {
+  padding: 18px;
+  background: var(--slot);
+  border: 2px dashed var(--line);
+  color: var(--faint);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.error-page {
+  padding: 16px;
+  background: var(--panel);
+  border: 2px solid var(--redstone);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+/* Мост не отвечает — та же форма, что у ошибки, но спокойная. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  font-size: 0.88rem;
+  color: var(--dim);
+}
+
+.notice b {
+  color: var(--gold);
+}
+
+
+.loading::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 13px;
+  margin-left: 6px;
+  background: var(--dim);
+  vertical-align: -2px;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---- prose (правила, гайд, FAQ) ----------------------------------------- */
+
+.prose {
+  font-size: 0.95rem;
+  line-height: 1.68;
+  max-width: 74ch;
+}
+
+.prose > * + * {
+  margin-top: 12px;
+}
+
+.prose h1,
+.prose h2 {
+  margin-top: 24px;
+}
+
+.prose h3 {
+  margin-top: 18px;
+  font-size: 1rem;
+}
+
+.prose ul,
+.prose ol {
+  margin: 12px 0;
+  padding-left: 22px;
+}
+
+.prose li + li {
+  margin-top: 5px;
+}
+
+.prose code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  padding: 1px 5px;
+}
+
+.prose pre {
+  background: var(--slot);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+
+.prose pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.prose blockquote {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--gold);
+  background: var(--slot);
+  color: var(--dim);
+}
+
+.prose img {
+  border: 1px solid var(--line);
+}
+
+.prose a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prose mark.fill {
+  background: var(--redstone);
+  color: var(--ink);
+  padding: 0 3px;
+}
+
+/* ---- attachments -------------------------------------------------------- */
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.thumbs a,
+.thumbs video {
+  width: 92px;
+  height: 92px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: var(--slot);
+}
+
+/* ============================================================================
+   Каркас: верхняя полоса, навигация, содержимое, подвал
+   ========================================================================= */
+
+.topbar {
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-deep);
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.04);
+}
+
+.topbar .inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 54px;
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 1.3rem;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  text-decoration: none;
+  flex: none;
+}
+
+.wordmark:hover {
+  text-decoration: none;
+  color: var(--diamond);
+}
+
+.wordmark .mark {
+  display: block;
+  flex: none;
+}
+
+.topbar .state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  color: var(--dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topbar .spacer {
+  flex: 1;
+}
+
+.topbar-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+}
+
+.discord-link {
+  flex: none;
+  padding-inline: 8px;
+}
+
+.nav {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.05);
+}
+
+.nav .inner {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  /* Никакой прокрутки: она обрезала бы выпадающие меню. */
+  overflow: visible;
+  height: 42px;
+}
+
+.nav .inner::-webkit-scrollbar {
+  display: none;
+}
+
+.nav a,
+.nav .navbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--dim);
+  text-decoration: none;
+  border: 2px solid transparent;
+  white-space: nowrap;
+  background: none;
+  cursor: pointer;
+  min-height: 30px;
+}
+
+.nav a:hover,
+.nav .navbtn:hover {
+  color: var(--text);
+  background: var(--panel-2);
+  text-decoration: none;
+}
+
+.nav a.here {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--edge-dark);
+  font-weight: 700;
+}
+
+.nav a.here::before {
+  content: '▸';
+  font-size: 0.7em;
+}
+
+/* раскрывашка */
+.menu {
+  position: relative;
+}
+
+.menu-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 70;
+  min-width: 268px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* Меню у правого края: прижимаем к кнопке, иначе уходит за экран. */
+.menu-right {
+  left: auto;
+  right: 0;
+}
+
+.menu-pop a,
+.menu-pop button {
+  padding: 7px 10px;
+  font-size: 0.86rem;
+  color: var(--text);
+  text-decoration: none;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.menu-pop a:hover,
+.menu-pop button:hover {
+  background: var(--panel-2);
+  text-decoration: none;
+}
+
+/* Заголовок меню: название группы капсом. */
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding: 4px 8px 6px;
+  font-family: var(--pixel);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--faint);
+  border-bottom: 2px solid var(--line);
+}
+
+/* Пункт меню: иконка, название, подсказка, метка текущего раздела. */
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  min-height: 34px;
+}
+
+.menu-item.is-here {
+  background: var(--panel-2);
+  box-shadow: inset 2px 2px 0 var(--edge-light);
+}
+
+.menu-item .tick {
+  margin-left: auto;
+  color: var(--gold);
+  font-size: 0.8em;
+}
+
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.menu-text b {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.menu-text small {
+  color: var(--faint);
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+
+.count {
+  margin-left: auto;
+  flex: none;
+  padding: 0 5px;
+  min-width: 16px;
+  background: var(--redstone);
+  color: var(--ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.menu-pop .rule {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+
+.account-btn {
+  gap: 7px;
+}
+
+/* Кнопка «Меню» живёт только на узком экране. */
+.menu-btn {
+  display: none;
+}
+
+/* ---- мобильная шторка разделов ------------------------------------------ */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(430px, 100%);
+  height: 100%;
+  background: var(--bg-deep);
+  border-left: 1px solid var(--line);
+  box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.45);
+  animation: sheet-in 0.14s ease-out;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(12px);
+    opacity: 0.4;
+  }
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-head .wordmark {
+  font-size: 1.02rem;
+}
+
+.sheet-head .btn {
+  margin-left: auto;
+}
+
+.sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 6px;
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-item:hover {
+  background: var(--panel-2);
+  text-decoration: none;
+}
+
+.sheet-item.is-here {
+  background: var(--panel-2);
+  box-shadow: inset 2px 2px 0 var(--edge-light);
+}
+
+.sheet-item.is-go .menu-text b {
+  color: var(--gold);
+}
+
+.sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+/* ---- раскладка шапки на узком экране ------------------------------------ */
+
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .hide-nav-sm {
+    display: none;
+  }
+
+  .tabbar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .tabbar a,
+  .tabbar button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 6px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+    font: inherit;
+    font-size: 0.72rem;
+  }
+
+  .tabbar a.here {
+    color: var(--text);
+    box-shadow: inset 0 2px 0 var(--gold);
+  }
+
+  .page {
+    padding-bottom: 84px;
+  }
+
+  .foot {
+    margin-bottom: 56px;
+  }
+
+  .toasts {
+    bottom: 72px;
+  }
+}
+
+/* Стрелка выпадающего меню: рисуем треугольником, а не глифом —
+   глифа ▾ нет в Onest и Pixelify, вместо него получалась точка. */
+.caret {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  opacity: 0.65;
+  flex: none;
+}
+
+.caret::after {
+  content: none;
+}
+
+/* ---- main / page -------------------------------------------------------- */
+
+.page {
+  /* Только вертикаль: боковые поля остаются от .wrap, иначе на телефоне текст у края. */
+  padding-block: 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pagehead {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--line);
+}
+
+.pagehead h1 {
+  /* У Tiny5 оптический размер мельче, чем у Onest, — заголовку нужен запас. */
+  font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+}
+
+.pagehead .row {
+  margin-left: auto;
+}
+
+/* Состояние вместо содержимого: «офлайн», «доступ закрыт». */
+.state-word {
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  padding: 34px 16px;
+  text-align: center;
+  color: var(--dim);
+}
+
+.state-word b {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: 1.55rem;
+  color: var(--text);
+}
+
+.state-word span {
+  font-size: 0.86rem;
+  max-width: 34ch;
+}
+
+/* Живая карта: рамка вокруг чужого iframe. */
+.map-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 320px;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.map-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+
+.crumb {
+  font-size: 0.8rem;
+  color: var(--faint);
+  margin-bottom: 2px;
+}
+
+/* ---- footer ------------------------------------------------------------- */
+
+.foot {
+  border-top: 1px solid var(--line);
+  background: var(--bg-deep);
+  padding: 16px 0 22px;
+  font-size: 0.83rem;
+  color: var(--faint);
+}
+
+.foot .inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.foot a,
+.foot button {
+  color: var(--dim);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-size: 0.83rem;
+}
+
+.foot a:hover,
+.foot button:hover {
+  color: var(--diamond);
+}
+
+@media (max-width: 760px) {
+  .pagehead h1 {
+    font-size: 1.7rem;
+  }
+  .hide-sm {
+    display: none !important;
+  }
+}
+
+/* Верхняя полоса на узком экране: бренд, точка состояния, вход и заявка.
+   Текст состояния и клавиша копирования уходят, иначе полоса не влезает. */
+@media (max-width: 560px) {
+  .topbar .inner {
+    gap: 8px;
+    height: 50px;
+  }
+
+  .wordmark {
+    font-size: 1.05rem;
+    gap: 7px;
+  }
+
+  .wordmark .mark {
+    width: 26px;
+    height: 26px;
+  }
+
+  .topbar .state {
+    padding: 3px 6px;
+  }
+
+  .topbar .state .mono {
+    display: none;
+  }
+
+  .topbar-links {
+    gap: 6px;
+  }
+
+  .discord-link {
+    padding-inline: 6px;
+  }
+
+  .nav .inner {
+    gap: 1px;
+  }
+
+  .nav a,
+  .nav .navbtn {
+    padding: 6px 9px;
+    font-size: 0.82rem;
+  }
+}
+
+/* ============================================================================
+   Мастерская: мапарты, модели, стойки, регионы
+   ========================================================================= */
+
+/* ---- сегментированный переключатель (вкладки инвентаря) ----------------- */
+
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.seg button {
+  padding: 5px 11px;
+  min-height: 28px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--dim);
+  background: none;
+  border: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.seg button:hover {
+  color: var(--text);
+}
+
+.seg button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--edge-dark);
+  font-weight: 700;
+}
+
+/* ---- ползунок ----------------------------------------------------------- */
+
+.range {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 30px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.4),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.06);
+}
+
+.range::-moz-range-track {
+  height: 30px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.4),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.06);
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 24px;
+  margin-top: 1px;
+  background: var(--gold);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 2px 2px 0 color-mix(in srgb, var(--gold) 60%, white),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.range::-moz-range-thumb {
+  width: 12px;
+  height: 20px;
+  background: var(--gold);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 2px 2px 0 color-mix(in srgb, var(--gold) 60%, white),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.toggle.is-off {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hint.stop {
+  color: var(--redstone);
+}
+
+/* ---- зона загрузки файла ------------------------------------------------ */
+
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 16px 12px;
+  text-align: center;
+  background: var(--slot);
+  border: 2px dashed var(--line);
+  box-shadow: none;
+}
+
+.drop.over {
+  border-color: var(--diamond);
+  border-style: solid;
+  background: color-mix(in srgb, var(--slot) 85%, var(--diamond));
+}
+
+.drop-preview {
+  width: 92px;
+  height: 92px;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+}
+
+.drop p {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- палитра цветов карт ------------------------------------------------ */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12px, 1fr));
+  gap: 2px;
+  padding: 2px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.swatches i {
+  aspect-ratio: 1;
+  display: block;
+}
+
+/* ---- редактор мапарта --------------------------------------------------- */
+
+.mapart-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 940px) {
+  .mapart-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mapart-stage {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+@media (max-width: 940px) {
+  .mapart-stage {
+    position: static;
+  }
+}
+
+.mapart-stage canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+}
+
+.mapart-stage canvas.empty {
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  border-color: var(--line);
+  background: none;
+}
+
+.mapart-source {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
+
+.mapart-meta {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--faint);
+  text-align: center;
+}
+
+.thumb {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+  background: var(--slot);
+}
+
+/* Сцена в мастерской: держится на виду, пока крутишь настройки.
+   На узком экране отлипает — иначе накрывает ползунки. */
+.scene-pin {
+  align-self: start;
+}
+
+@media (min-width: 901px) {
+  .scene-pin {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+/* ---- 3D-сцена (модели, стойки) ------------------------------------------ */
+
+.stage3d {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.stage3d canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage3d-hint {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+/* ============================================================================
+   Тексты проекта: страница документа, оглавление, вкладки
+   ========================================================================= */
+
+/* Двухколоночная раскладка «текст + оглавление». */
+.doc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 20px;
+  align-items: start;
+}
+
+/* Липкое оглавление справа: висит, пока читаешь. */
+.toc {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.toc a {
+  padding: 6px 9px;
+  color: var(--dim);
+  font-size: 0.88rem;
+  border-left: 2px solid var(--line);
+  text-decoration: none;
+}
+
+.toc a:hover {
+  background: var(--panel-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Текущий раздел: подсвечен золотом, как выбранный слот. */
+.toc a.here {
+  color: var(--text);
+  border-left-color: var(--gold);
+  background: var(--panel-2);
+  font-weight: 600;
+}
+
+/* Полоса вкладок внутри страницы. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button,
+.tabs a {
+  padding: 7px 12px;
+  background: transparent;
+  border: 2px solid transparent;
+  border-bottom: 0;
+  color: var(--dim);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  margin-bottom: -2px;
+}
+
+.tabs button:hover,
+.tabs a:hover {
+  background: var(--panel-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Выбранная вкладка «выступает» из полосы. */
+.tabs button[aria-selected='true'],
+.tabs a.here {
+  background: var(--panel);
+  border-color: var(--edge-dark);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 2px 2px 0 var(--edge-light);
+}
+
+@media (max-width: 900px) {
+  .doc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toc {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
+}
+
+/* ---- лог чата ----------------------------------------------------------- */
+
+/* Строки без внешних отступов: разделитель — тонкая линия. */
+.log {
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.log .rows > * {
+  padding: 3px 6px;
+}
+
+/* ---- 3D: обёртки сцены -------------------------------------------------- */
+
+/* Общая рамка сцены: сброс камеры ложится поверх, снизу справа. */
+.orbit {
+  position: relative;
+}
+
+.orbit .stage-reset {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+}
+
+.orbit-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
+  color: var(--dim);
+  font-size: 0.8rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Сцена модели: рамка на самой вьюшке, холст внутри неё. */
+.model-stage {
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  touch-action: none;
+}
+
+.model-view {
+  position: absolute;
+  inset: 0;
+}
+
+.model-view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Стойка: та же рамка, чуть выше — фигура вытянута. */
+.stand-view {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.stand-view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- редактор мапарта: обёртка ------------------------------------------ */
+
+.mapart-editor {
+  display: block;
+}
+
+
+/* ---- карточки-факты на главной ------------------------------------------ */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  min-height: 74px;
+  padding: 14px 16px;
+}
+
+.fact .pixel {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+@media (max-width: 900px) {
+  .facts {
+    grid-template-columns: 1fr;
+  }
+
+  .fact {
+    min-height: 0;
+  }
+}
+
+/* ---- главные страницы по состоянию игрока ------------------------------- */
+
+.home-dashboard,
+.home-landing {
+  width: min(100%, 1320px);
+  margin-inline: auto;
+}
+
+.home-hero {
+  display: grid;
+  gap: 24px;
+  min-height: 330px;
+  padding: clamp(22px, 4vw, 54px);
+  border-color: var(--edge-dark);
+}
+
+.home-hero h1 {
+  max-width: 12ch;
+  font-size: clamp(2.6rem, 7vw, 5.8rem);
+}
+
+.home-hero-guest {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--panel) 92%, var(--diamond)), var(--panel) 55%),
+    var(--panel);
+}
+
+.home-hero-guest .lead {
+  max-width: 42ch;
+  font-size: clamp(1rem, 1.7vw, 1.25rem);
+}
+
+.home-hero-guest .home-hero-copy {
+  justify-content: center;
+}
+
+.home-hero-guest > figure {
+  align-self: stretch;
+}
+
+.home-hero-art {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  background: linear-gradient(135deg, var(--slot), color-mix(in srgb, var(--slot) 70%, var(--diamond)));
+  border: 1px solid var(--line);
+  box-shadow: inset 3px 3px 0 var(--edge-light), inset -3px -3px 0 var(--edge-dark);
+  color: color-mix(in srgb, var(--diamond) 70%, var(--text));
+  font-family: var(--pixel);
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 0.92;
+  text-align: center;
+  letter-spacing: 0.08em;
+}
+
+.home-hero-player,
+.home-hero-application {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.home-hero-player {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--panel) 87%, var(--gold)), var(--panel) 68%);
+}
+
+.home-hero-application {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--panel) 88%, var(--gold)), var(--panel) 72%);
+}
+
+.home-hero-player h1,
+.home-hero-application h1 {
+  max-width: 18ch;
+  font-size: clamp(2rem, 4.5vw, 4rem);
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 250px;
+}
+
+.home-status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 190px;
+  padding: 18px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.home-lens,
+.home-player-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 22px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: inset 2px 2px 0 var(--edge-light), inset -2px -2px 0 rgba(0,0,0,.24);
+}
+
+.home-lens > div,
+.home-player-focus > div:first-child {
+  display: grid;
+  gap: 6px;
+}
+
+.home-lens strong,
+.home-player-focus strong {
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  font-weight: 700;
+}
+
+.home-lens a,
+.home-player-focus a,
+.home-world-note a {
+  color: var(--diamond);
+  font-size: .82rem;
+  text-decoration: none;
+}
+
+.home-lens a:hover,
+.home-player-focus a:hover,
+.home-world-note a:hover {
+  text-decoration: underline;
+}
+
+.home-player-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.home-player-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.home-player-links a:hover {
+  background: var(--panel-2);
+}
+
+.home-player-links span {
+  color: var(--gold);
+  font: .75rem var(--mono);
+}
+
+.home-hero-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: .82rem;
+}
+
+.home-world-note {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.home-world-note h2 {
+  max-width: 18ch;
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+}
+
+.home-world-note p:not(.kicker) {
+  max-width: 34ch;
+}
+
+.home-letters {
+  max-height: 330px;
+  overflow: auto;
+}
+
+.home-composer {
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.home-callout,
+.home-join {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.home-join h2 {
+  margin-top: 10px;
+  font-size: clamp(1.5rem, 3vw, 2.4rem);
+}
+
+.home-join p {
+  max-width: 58ch;
+  margin-top: 6px;
+}
+
+.rows > a span:not(.head) {
+  min-width: 0;
+}
+
+.rows > a span small {
+  display: block;
+  margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+  .home-hero,
+  .home-hero-guest,
+  .home-hero-player,
+  .home-hero-application {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    padding: 20px;
+  }
+
+  .home-hero h1 {
+    font-size: clamp(2.5rem, 13vw, 4.2rem);
+  }
+
+  .home-actions {
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  .home-lens,
+  .home-player-focus {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .home-player-links {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .home-lens,
+  .home-player-focus {
+    padding: 15px;
+  }
+
+  .home-player-links {
+    display: grid;
+    width: 100%;
+  }
+
+  .home-player-links a {
+    justify-content: space-between;
+  }
+}
+
+/* ---- логотип: неоновая M на острове -------------------------------------
+   Свечение — отдельный слой .mark-glow (только opacity и transform),
+   буква получает статичную неоновую тень. Остров приподнимается на пиксель. */
+
+.wordmark {
+  position: relative;
+  isolation: isolate;
+}
+
+.wordmark .mark-glow {
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin-top: -26px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(228, 108, 255, 0.55), rgba(155, 53, 224, 0.18) 45%, transparent 68%);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 0.2s linear,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: logo-intro 1.6s cubic-bezier(0.22, 1, 0.36, 1) 0.2s 1 both;
+}
+
+.wordmark .logo-letter,
+.wordmark .logo-island,
+.wordmark .logo-spark {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s linear;
+}
+
+.wordmark:hover .logo-letter,
+.wordmark:active .logo-letter,
+.wordmark:focus-visible .logo-letter,
+.wordmark.is-lit .logo-letter {
+  filter: drop-shadow(0 0 1.5px #ff9cf5) drop-shadow(0 0 4px rgba(196, 84, 236, 0.9));
+}
+
+.wordmark:hover .mark-glow,
+.wordmark:active .mark-glow,
+.wordmark:focus-visible .mark-glow,
+.wordmark.is-lit .mark-glow {
+  opacity: 1;
+  transform: scale(1);
+  animation: logo-pulse 1.8s ease-in-out infinite;
+}
+
+.wordmark:hover .logo-island,
+.wordmark:focus-visible .logo-island,
+.wordmark.is-lit .logo-island {
+  transform: translateY(-1px);
+}
+
+.wordmark:hover .logo-spark,
+.wordmark.is-lit .logo-spark {
+  animation: logo-twinkle 1.2s steps(2, jump-none) infinite;
+}
+
+@keyframes logo-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes logo-intro {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 0.9;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes logo-twinkle {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wordmark .mark-glow,
+  .wordmark:hover .mark-glow,
+  .wordmark.is-lit .mark-glow,
+  .wordmark:hover .logo-spark,
+  .wordmark.is-lit .logo-spark {
+    animation: none;
+  }
+  .wordmark .logo-island,
+  .wordmark .logo-letter {
+    transition: none;
+  }
+}
+
+/* Иконки в шапке игрока и гостя: поиск и сообщения. */
+.top-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.top-icon {
+  position: relative;
+}
+
+.top-icon:hover {
+  text-decoration: none;
+}
+
+.top-icon-n {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 17px;
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: #fff;
+  background: var(--redstone);
+  border: 1px solid var(--bg);
+}
+
+/* ---- полосы прокрутки: тонкие, квадратные, в цвет темы ---------------------- */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--faint) 75%, transparent) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--faint) 75%, transparent);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--dim);
+  }
+}
+
+/* ---- админ смотрит сайт от лица игрока ------------------------------------ */
+
+.acting-bar {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  font-size: 0.86rem;
+  color: var(--ink);
+  background: var(--gold);
+  border: 1px solid var(--ink);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+.acting-bar .btn {
+  color: var(--text);
+}
+
+@media (max-width: 760px) {
+  .acting-bar {
+    top: auto;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+}
+

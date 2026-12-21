@@ -1,0 +1,522 @@
+/* Голосовые каналы: раздел в левой колонке, полоса подключения, экран канала. */
+
+.vc-head {
+  margin-left: 2px;
+}
+
+.vc-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 2px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.vc-fold:hover {
+  color: var(--text);
+}
+
+.vc-caret {
+  transition: transform 0.15s ease;
+}
+
+.vc-caret.is-shut {
+  transform: rotate(-90deg);
+}
+
+.vc-chan + .vc-chan {
+  margin-top: 1px;
+}
+
+.vc-live {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--emerald);
+}
+
+.vc-members {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 4px;
+  padding: 0 0 0 42px;
+  list-style: none;
+}
+
+.vc-members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  font-size: 0.84rem;
+  color: var(--dim);
+}
+
+.vc-face {
+  flex: none;
+  display: inline-grid;
+  line-height: 0;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: outline-color 0.08s;
+}
+
+.is-talking > .vc-face,
+.vc-tile.is-talking .vc-tile-face {
+  outline-color: var(--emerald);
+}
+
+.is-talking > .vc-name {
+  color: var(--text);
+}
+
+.vc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-web {
+  flex: none;
+  display: inline-grid;
+  color: var(--faint);
+}
+
+/* Полоса «Голос подключён» внизу колонки */
+
+.vc-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2);
+}
+
+.vc-bar-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+.vc-bar-who:hover {
+  text-decoration: none;
+}
+
+.vc-bar-who b {
+  font-size: 0.84rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-bar-who small {
+  font-size: 0.76rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-ok {
+  color: var(--emerald);
+}
+
+.vc-bar.is-error b {
+  color: var(--redstone);
+}
+
+.vc-mic.is-off {
+  color: var(--redstone);
+}
+
+.vc-mic.is-talking:not(.is-off) {
+  color: var(--emerald);
+}
+
+/* Экран канала */
+
+.vc-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 28px 16px 24px;
+}
+
+.vc-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vc-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 132px;
+  padding: 16px 8px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+
+.vc-tile-face {
+  display: inline-grid;
+  line-height: 0;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.08s;
+}
+
+.vc-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.vc-tile-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+}
+
+.vc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.vc-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vc-unlock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.vc-unlock .input {
+  width: min(240px, 100%);
+}
+
+.vc-error {
+  margin: 0;
+  color: var(--redstone);
+  font-size: 0.88rem;
+}
+
+.vc-howto {
+  margin: 0;
+  text-align: center;
+}
+
+.vc-howto kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 5px;
+  font-family: var(--mono);
+  font-size: 0.8em;
+  text-align: center;
+  color: var(--text);
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+@media (max-width: 760px) {
+  .vc-stage {
+    padding: 20px 12px;
+  }
+
+  .vc-tile {
+    width: calc(50% - 7px);
+    max-width: 160px;
+  }
+
+  .vc-members li {
+    min-height: 30px;
+  }
+
+  .vc-bar {
+    position: sticky;
+    bottom: calc(62px + env(safe-area-inset-bottom));
+    z-index: 2;
+  }
+}
+
+/* Микрофон и звук у участника */
+
+.vc-state {
+  flex: none;
+  display: inline-grid;
+  margin-left: 4px;
+  color: var(--redstone);
+  vertical-align: -1px;
+}
+
+.vc-members .vc-state {
+  margin-left: auto;
+  margin-right: 8px;
+}
+
+.vc-tile-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.vc-deaf.is-off {
+  color: var(--redstone);
+}
+
+.vc-round {
+  width: 44px;
+  height: 40px;
+  justify-content: center;
+  padding: 0;
+}
+
+.vc-round.is-off {
+  border-color: color-mix(in srgb, var(--redstone) 55%, var(--line));
+}
+
+/* Плашка подключения на остальных страницах сайта */
+
+.vc-bar.is-floating {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 45;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+@media (max-width: 760px) {
+  .vc-bar.is-floating {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Новый войс: кому виден */
+
+.vc-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vc-kind {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+.vc-kind.is-on {
+  border-color: var(--emerald);
+}
+
+.vc-kind input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vc-kind-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--faint);
+}
+
+.vc-kind.is-on .vc-kind-box {
+  border-color: var(--emerald);
+  background: radial-gradient(var(--emerald) 0 0) center / 6px 6px no-repeat;
+}
+
+.vc-kind input:focus-visible + .vc-kind-box {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.vc-kind-label {
+  flex: 1;
+}
+
+.vc-q {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--dim);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  cursor: help;
+}
+
+.vc-q:hover,
+.vc-q:focus-visible {
+  color: var(--text);
+  outline: none;
+  border-color: var(--faint);
+}
+
+.vc-tip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  width: max-content;
+  max-width: 230px;
+  padding: 7px 9px;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--text);
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity 0.12s, transform 0.12s, visibility 0.12s;
+  pointer-events: none;
+}
+
+.vc-q:hover .vc-tip,
+.vc-q:focus .vc-tip,
+.vc-q:focus-within .vc-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+/* Позвать друга */
+
+.vc-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.vc-invite li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 6px;
+}
+
+.vc-invite .vc-name {
+  flex: 1;
+}
+
+.vc-head-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.vc-head-tools .hub-h-add {
+  margin-left: 0;
+}
+
+/* Тип группы: три варианта сразу, открытый посередине */
+
+.vc-types-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vc-types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.vc-type {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  font-size: 0.86rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.vc-type.is-on {
+  border-color: var(--emerald);
+  color: var(--text);
+}
+
+.vc-type input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vc-type:has(input:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.vc-type-note {
+  margin: 0;
+  min-height: 2.6em;
+  font-size: 0.84rem;
+  color: var(--dim);
+}

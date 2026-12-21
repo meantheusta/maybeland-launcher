@@ -6,9 +6,15 @@ import type {
   LauncherState,
   ModItem,
   ProgressEvent,
+  UpdateState,
 } from '../shared/types'
 
 export interface MaybeLandBridge {
+  onNavigate: (cb: (route: string) => void) => () => void
+  getUpdateState: () => Promise<UpdateState>
+  checkUpdates: () => Promise<UpdateState>
+  installUpdate: () => Promise<void>
+  onUpdateStatus: (cb: (st: UpdateState) => void) => () => void
   getState: () => Promise<LauncherState>
   refreshSite: () => Promise<LauncherState>
   saveSettings: (patch: Partial<LauncherSettings>) => Promise<LauncherSettings>
@@ -66,6 +72,19 @@ const bridge: MaybeLandBridge = {
   windowMinimize: () => ipcRenderer.invoke('window:minimize'),
   windowMaximize: () => ipcRenderer.invoke('window:maximize'),
   windowClose: () => ipcRenderer.invoke('window:close'),
+  onNavigate: (cb: (route: string) => void) => {
+    const h = (_e: Electron.IpcRendererEvent, route: string) => cb(route)
+    ipcRenderer.on('launcher:navigate', h)
+    return () => ipcRenderer.removeListener('launcher:navigate', h)
+  },
+  getUpdateState: () => ipcRenderer.invoke('updater:getState'),
+  checkUpdates: () => ipcRenderer.invoke('updater:check'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  onUpdateStatus: (cb: (st: UpdateState) => void) => {
+    const h = (_e: Electron.IpcRendererEvent, st: UpdateState) => cb(st)
+    ipcRenderer.on('updater:status', h)
+    return () => ipcRenderer.removeListener('updater:status', h)
+  },
   onProgress: (cb) => {
     const handler = (_e: Electron.IpcRendererEvent, ev: ProgressEvent) => cb(ev)
     ipcRenderer.on('launcher:progress', handler)

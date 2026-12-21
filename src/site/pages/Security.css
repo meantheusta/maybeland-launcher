@@ -1,0 +1,74 @@
+.sec-form {
+  gap: 10px;
+  max-width: 420px;
+}
+.sec-head {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.sec-keys {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.sec-keys li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 2px solid var(--line);
+}
+.sec-key-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sec-key-name small {
+  font-size: 0.78rem;
+}
+.sec-rename {
+  flex: 1;
+  gap: 6px;
+}
+.sec-rename .input {
+  flex: 1;
+  min-width: 0;
+}
+.sec-add {
+  gap: 6px;
+}
+.sec-add .input {
+  flex: 1;
+  min-width: 0;
+}
+.sec-empty {
+  margin: 0 0 10px;
+}
+.sec-qr {
+  width: 180px;
+  height: 180px;
+  background: #fff;
+  border: 2px solid var(--line);
+  image-rendering: pixelated;
+}
+.sec-secret {
+  user-select: all;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.08em;
+}
+.sec-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  margin: 0;
+  padding-left: 22px;
+}
+.sec-recovery {
+  gap: 8px;
+  margin-bottom: 10px;
+}

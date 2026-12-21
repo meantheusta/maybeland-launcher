@@ -28,6 +28,7 @@ import {
 import { launchMinecraftProcess } from './minecraft'
 import { SiteApiClient } from './siteApi'
 import { LauncherStore } from './store'
+import { LauncherUpdater } from './updater'
 
 const APP_SCHEME = 'app'
 const APP_HOST = 'maybeland'
@@ -77,6 +78,7 @@ protocol.registerSchemesAsPrivileged([
 let mainWindow: BrowserWindow | null = null
 let store: LauncherStore
 let siteApi: SiteApiClient
+let updater: LauncherUpdater
 let activeProc: ChildProcess | null = null
 let runningPackId: string | null = null
 let msAuthAbort: AbortController | null = null
@@ -171,7 +173,10 @@ function configureSessionAndProtocol(): void {
     if (
       pathname.startsWith('/api/') ||
       pathname.startsWith('/heads/') ||
-      pathname.startsWith('/uploads/')
+      pathname.startsWith('/uploads/') ||
+      pathname.startsWith('/mc/') ||
+      pathname.startsWith('/skins/') ||
+      pathname.startsWith('/capes/')
     ) {
       const origin = getSiteOrigin()
       const targetUrl = new URL(pathname + reqUrl.search, origin).toString()
@@ -202,11 +207,33 @@ function configureSessionAndProtocol(): void {
       }
 
       try {
-        return await net.fetch(targetUrl, {
+        const res = await net.fetch(targetUrl, {
           method,
           headers,
           body: body as BodyInit | undefined,
         })
+        if (pathname.startsWith('/api/')) {
+          const setCookies: string[] = typeof (res.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie === 'function'
+            ? (res.headers as unknown as { getSetCookie: () => string[] }).getSetCookie()
+            : (res.headers.get('set-cookie') ? [res.headers.get('set-cookie') as string] : [])
+          for (const raw of setCookies) {
+            const m = raw.match(/(?:^|,\s*)ml_session=([^;]*)/i)
+            if (!m) continue
+            const val = decodeURIComponent(m[1].trim())
+            const cleared = !val || /max-age=0/i.test(raw) || /expires=thu,\s*01\s*jan\s*1970/i.test(raw)
+            if (cleared) {
+              if (store?.getSecrets().siteToken) {
+                store.saveSecrets({ siteToken: '' })
+                store.saveCache({ siteUser: null })
+                sendToRenderer('launcher:state', buildState())
+              }
+            } else if (val !== store?.getSecrets().siteToken) {
+              store.saveSecrets({ siteToken: val })
+              void refreshSiteData()
+            }
+          }
+        }
+        return res
       } catch {
         return new Response(JSON.stringify({ error: 'Нет связи с сервером MaybeLand.' }), {
           status: 502,
@@ -328,9 +355,27 @@ function createWindow(): void {
     void mainWindow.loadURL(APP_SCHEME + '://' + APP_HOST + '/index.html')
   }
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  const handleLinkNavigation = (url: string): boolean => {
+    try {
+      const u = new URL(url)
+      if ((u.hostname === 'maybe-land.ru' || u.hostname === 'www.maybe-land.ru') && !u.pathname.startsWith('/uploads/') && !u.pathname.startsWith('/api/')) {
+        sendToRenderer('launcher:navigate', u.pathname + u.search + u.hash)
+        return true
+      }
+    } catch {}
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    return false
+  }
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    handleLinkNavigation(url)
     return { action: 'deny' }
+  })
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith(APP_SCHEME + '://') || url.startsWith('http://localhost:')) return
+    event.preventDefault()
+    handleLinkNavigation(url)
   })
 }
 
@@ -608,6 +653,9 @@ function registerIpc(): void {
     else mainWindow.maximize()
   })
   ipcMain.handle('window:close', () => mainWindow?.close())
+  ipcMain.handle('updater:getState', () => updater?.getState() || { status: 'unsupported', currentVersion: app.getVersion() })
+  ipcMain.handle('updater:check', () => updater ? updater.checkForUpdates(false) : { status: 'unsupported', currentVersion: app.getVersion() })
+  ipcMain.handle('updater:install', () => { updater?.installNow() })
 }
 
 app.whenReady().then(async () => {
@@ -617,7 +665,9 @@ app.whenReady().then(async () => {
 
   configureSessionAndProtocol()
   registerIpc()
+  updater = new LauncherUpdater((st) => sendToRenderer('updater:status', st))
   createWindow()
+  updater.init()
 
   void refreshSiteData()
 

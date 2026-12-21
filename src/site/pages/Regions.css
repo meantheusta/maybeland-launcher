@@ -1,0 +1,174 @@
+/* Регионы: сетка «список + панель», контур участка, рамка карты.
+   Только свои классы (region-…) и токены темы: бевелы, никаких радиусов. */
+
+.region-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 1060px) {
+  .region-desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- контур региона ----------------------------------------------------- */
+
+/* Класс по умолчанию у regions/Shape.jsx: квадрат-слот в списках. */
+.region-shape {
+  display: block;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+/* Миниатюра в таблице. */
+.region-shape-sm {
+  width: 26px;
+  height: 26px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+/* Крупный плоский контур в панели. */
+.region-shape-wide {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+/* ---- строки таблицы ----------------------------------------------------- */
+
+.region-thumb {
+  display: inline-flex;
+  flex: none;
+}
+
+.region-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 4px 2px 0;
+  background: none;
+  border: 2px solid transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.region-pick:hover {
+  color: var(--diamond);
+}
+
+.region-pick[aria-pressed='true'] {
+  color: var(--gold);
+  background: var(--panel-2);
+  border-color: var(--edge-dark);
+  font-weight: 600;
+}
+
+.region-pick[aria-pressed='true'] .region-shape-sm {
+  border-color: var(--gold);
+}
+
+.region-name {
+  display: block;
+  max-width: 24ch;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.region-table tr.region-on td {
+  background: var(--panel-2);
+}
+
+/* ---- карта -------------------------------------------------------------- */
+
+.region-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.region-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ---- панели ------------------------------------------------------------- */
+
+/* Комментарий администрации: вдавленная строка с золотой гранью. */
+.region-note {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--slot);
+  border-left: 4px solid var(--gold);
+  color: var(--dim);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.region-note b {
+  color: var(--text);
+}
+
+/* ---- формы -------------------------------------------------------------- */
+
+.region-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .region-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.region-wide {
+  grid-column: 1 / -1;
+}
+
+.region-color {
+  padding: 3px;
+  height: 38px;
+  cursor: pointer;
+}
+
+.region-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+/* ---- памятка ------------------------------------------------------------ */
+
+.region-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.claim-tools { flex-wrap: wrap; gap: 8px; align-items: center; }

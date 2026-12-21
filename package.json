@@ -1,7 +1,7 @@
 {
   "name": "maybeland-launcher",
   "productName": "MaybeLand Launcher",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Официальный лаунчер сервера MaybeLand",
   "author": "MaybeLand",
   "license": "MIT",
@@ -21,15 +21,32 @@
     "@fontsource-variable/onest": "^5.3.1",
     "@fontsource-variable/unbounded": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.2.6",
+    "@fontsource/literata": "^5.3.0",
     "@fontsource/tiny5": "^5.3.0",
+    "@simplewebauthn/browser": "13.3.0",
+    "@tiptap/extension-color": "^3.35.1",
+    "@tiptap/extension-image": "^3.35.1",
+    "@tiptap/extension-link": "^3.35.1",
+    "@tiptap/extension-placeholder": "^3.35.1",
+    "@tiptap/extension-text-align": "^3.35.1",
+    "@tiptap/extension-text-style": "^3.35.1",
+    "@tiptap/extension-underline": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "@xmcl/core": "^2.17.2",
     "@xmcl/installer": "^6.4.3",
     "@xmcl/user": "^4.4.2",
     "adm-zip": "^0.6.1",
+    "electron-updater": "^6.3.9",
     "lucide-react": "^0.469.0",
+    "motion": "^12.43.0",
     "node-unrar-js": "^2.0.2",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.9.4",
+    "sanitize-html": "^2.18.2",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.7",
@@ -79,7 +96,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "artifactName": "MaybeLand-Launcher-Setup-${version}.exe"
     },
     "portable": {
       "artifactName": "MaybeLand-Launcher-${version}-portable.exe"
@@ -108,7 +126,13 @@
           ]
         }
       ]
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://maybe-land.ru/uploads/launcher/"
+      }
+    ]
   },
   "overrides": {
     "@xmcl/unzip": "2.1.2"

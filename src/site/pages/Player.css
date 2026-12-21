@@ -1,0 +1,646 @@
+/* ============================================================================
+   Карточка персонажа: голова, ник и характеристики плашками
+   ========================================================================= */
+
+.player-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Голова в слоте: вдавленная рамка, акцент профиля красит её кант. */
+.player-portrait {
+  flex: none;
+  padding: 5px;
+  background: var(--slot);
+  border: 2px solid var(--player-accent, var(--edge-dark));
+  box-shadow: none;
+}
+
+.player-ident {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.player-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--dim);
+}
+
+.player-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.player-nick {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-tag {
+  flex: none;
+  padding: 2px 6px;
+  font-family: var(--mono);
+  font-size: 0.42em;
+  font-weight: 500;
+  line-height: 1.4;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.player-clan {
+  font-size: 0.9rem;
+}
+
+.player-tagline {
+  color: var(--dim);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.player-actions {
+  margin-left: auto;
+}
+
+.player-bio {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.player-login {
+  font-size: 0.78rem;
+}
+
+/* Характеристики: сетка ячеек-слотов с подписью и значением. */
+.player-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.player-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 9px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.player-stat dt {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+/* Пиксельные цифры: перебиваем размер/шрифт `.num` независимо от порядка файлов. */
+.player-stat .player-stat-value {
+  margin: 0;
+  font-family: var(--pixel);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.12rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.player-region {
+  align-items: center;
+}
+
+.player-region-svg {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: var(--slot);
+  border: 1px solid var(--line);
+}
+
+.player-region-text {
+  min-width: 0;
+}
+
+.player-region-meta {
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .player-hero {
+    gap: 12px;
+  }
+
+  .player-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+/* ============================================================================
+   Публичный профиль (T-103): акцент игрока ведёт баннер, рамки, кнопки, плитки
+   и свечение. --acc — цвет игрока, --acc-ink — текст поверх него.
+   ========================================================================= */
+
+.pp {
+  --acc: var(--link);
+  --acc-ink: var(--cta-ink, #fff);
+  --acc-text: color-mix(in srgb, var(--acc) 62%, var(--text));
+  --acc-soft: color-mix(in srgb, var(--acc) 14%, transparent);
+  --acc-line: color-mix(in srgb, var(--acc) 42%, var(--line));
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* ---- шапка ---------------------------------------------------------------- */
+
+.pp-hero {
+  position: relative;
+  border: 1px solid var(--acc-line);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.pp-banner {
+  height: clamp(150px, 22vw, 240px);
+  background-color: color-mix(in srgb, var(--acc) 30%, var(--bg-deep));
+  background-size: cover;
+  background-position: center;
+  transform-origin: 50% 0;
+  border-bottom: 1px solid var(--acc-line);
+}
+
+.pp-b-plain {
+  background-image:
+    radial-gradient(120% 140% at 85% 0%, color-mix(in srgb, var(--acc) 75%, transparent), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--acc) 40%, var(--bg-deep)), var(--bg-deep));
+}
+
+.pp-b-blocks {
+  background-image:
+    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--bg-deep) 70%, transparent)),
+    conic-gradient(from 90deg at 50% 50%, color-mix(in srgb, var(--acc) 34%, transparent) 0 25%, transparent 0 50%, color-mix(in srgb, var(--acc) 20%, transparent) 0 75%, transparent 0),
+    linear-gradient(135deg, color-mix(in srgb, var(--acc) 55%, var(--bg-deep)), color-mix(in srgb, var(--acc) 18%, var(--bg-deep)));
+  background-size: 100% 100%, 48px 48px, 100% 100%;
+}
+
+.pp-b-grid {
+  background-image:
+    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--bg-deep) 70%, transparent)),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--acc) 38%, transparent) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--acc) 38%, transparent) 0 1px, transparent 1px 24px),
+    linear-gradient(135deg, color-mix(in srgb, var(--acc) 45%, var(--bg-deep)), var(--bg-deep));
+}
+
+.pp-b-stripes {
+  background-image:
+    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--bg-deep) 70%, transparent)),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--acc) 42%, transparent) 0 14px, transparent 14px 28px),
+    linear-gradient(135deg, color-mix(in srgb, var(--acc) 40%, var(--bg-deep)), var(--bg-deep));
+}
+
+.pp-b-dots {
+  background-image:
+    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--bg-deep) 70%, transparent)),
+    radial-gradient(color-mix(in srgb, var(--acc) 70%, transparent) 2px, transparent 2.5px),
+    linear-gradient(135deg, color-mix(in srgb, var(--acc) 42%, var(--bg-deep)), var(--bg-deep));
+  background-size: 100% 100%, 18px 18px, 100% 100%;
+}
+
+.pp-id {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 0 24px 22px;
+  margin-top: -56px;
+  position: relative;
+}
+
+.pp-portrait {
+  flex: none;
+  display: block;
+  padding: 6px;
+  background: var(--panel);
+  border: 2px solid var(--acc);
+}
+
+.pp-ident {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 64px;
+}
+
+.pp-name {
+  font-size: clamp(2rem, 4.4vw, 3.2rem);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.pp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--acc-line);
+  background: var(--acc-soft);
+  font-size: 0.85rem;
+}
+
+.pp-tagline {
+  color: var(--dim);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.pp-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pp .pp-btn {
+  --face: var(--acc);
+  color: var(--acc-ink);
+  border-color: color-mix(in srgb, var(--acc) 60%, #000);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--acc) 55%, #000);
+  font-weight: 650;
+}
+
+.pp .pp-btn:hover {
+  --face: color-mix(in srgb, var(--acc) 85%, #fff);
+}
+
+/* ---- блоки ---------------------------------------------------------------- */
+
+.pp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.pp-main,
+.pp-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.pp-side {
+  position: sticky;
+  top: calc(var(--topbar-h) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--acc);
+}
+
+.pp-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pp-h .num {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--faint);
+}
+
+.pp-bio {
+  font-size: 0.98rem;
+}
+
+.pp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 1px;
+  margin: 0;
+  background: var(--acc-line);
+  border: 1px solid var(--acc-line);
+}
+
+.pp-tile {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  padding: 14px 14px 12px;
+  background: var(--panel);
+  transition: background-color var(--fast) linear;
+}
+
+.pp-tile:hover {
+  background: var(--acc-soft);
+}
+
+.pp-tile dt {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--faint);
+}
+
+.pp-tile dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.55rem;
+  line-height: 1.1;
+  color: var(--acc-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pp-tile dd small {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.pp-tile-text {
+  font-size: 0.72em;
+}
+
+.pp-adv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.pp-adv-total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--acc-text);
+}
+
+.pp-adv-total span {
+  font-size: 1rem;
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.pp-adv-cats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pp-adv-cats li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 52px;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.86rem;
+}
+
+.pp-adv-bar {
+  height: 8px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.pp-adv-bar i {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+  transform-origin: left;
+}
+
+.pp-adv-num {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--faint);
+  text-align: right;
+}
+
+.pp-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.pp-shots .shot {
+  outline: 1px solid transparent;
+  transition: outline-color var(--fast) linear;
+}
+
+.pp-shots .shot:hover {
+  outline-color: var(--acc);
+}
+
+.pp-clan {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--acc-line);
+  background: var(--acc-soft);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.pp-clan:hover {
+  text-decoration: none;
+  border-color: var(--acc);
+}
+
+.pp-clan .dim {
+  margin-left: auto;
+  font-size: 0.82rem;
+}
+
+/* ---- раскладки ------------------------------------------------------------ */
+
+.pp-center .pp-id {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.pp-center .pp-ident {
+  align-items: center;
+  padding-top: 0;
+}
+
+.pp-center .pp-badges,
+.pp-center .pp-actions {
+  justify-content: center;
+}
+
+.pp-center .pp-flow {
+  width: min(820px, 100%);
+  margin-inline: auto;
+}
+
+.pp-wide .pp-shots {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+/* ---- варианты --------------------------------------------------------------- */
+
+.pp-v-glow .pp-portrait {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--acc) 22%, transparent),
+    0 0 36px color-mix(in srgb, var(--acc) 55%, transparent);
+}
+
+.pp-v-glow .pp-hero {
+  box-shadow: 0 24px 70px -44px color-mix(in srgb, var(--acc) 60%, transparent);
+}
+
+.pp-v-glow .pp-block {
+  box-shadow: 0 -12px 30px -24px color-mix(in srgb, var(--acc) 80%, transparent);
+}
+
+.pp-v-glow .pp-adv-bar i {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 70%, transparent);
+}
+
+.pp-v-solid .pp-hero {
+  background: color-mix(in srgb, var(--acc) 16%, var(--panel));
+}
+
+.pp-v-solid .pp-block {
+  background: color-mix(in srgb, var(--acc) 7%, var(--panel));
+  border-color: var(--acc-line);
+}
+
+.pp-v-solid .pp-tile {
+  background: color-mix(in srgb, var(--acc) 10%, var(--panel));
+}
+
+.pp-v-quiet .pp-banner {
+  height: clamp(110px, 14vw, 150px);
+}
+
+.pp-v-quiet .pp-block {
+  border-top-width: 1px;
+  border-top-color: var(--acc-line);
+}
+
+.pp-v-quiet .pp-hero {
+  border-color: var(--line);
+}
+
+@media (max-width: 960px) {
+  .pp-grid {
+    grid-template-columns: 1fr;
+  }
+  .pp-side {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .pp {
+    gap: 14px;
+  }
+  .pp-id {
+    padding: 0 16px 16px;
+    margin-top: -44px;
+    gap: 12px;
+  }
+  .pp-ident {
+    padding-top: 0;
+    flex-basis: 100%;
+  }
+  .pp-portrait {
+    padding: 4px;
+  }
+  .pp-portrait .head {
+    --s: 80px !important;
+  }
+  .pp-actions {
+    width: 100%;
+  }
+  .pp-actions .press-wrap,
+  .pp-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+  .pp-block {
+    padding: 14px;
+  }
+  .pp-adv {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .pp-adv-cats li {
+    grid-template-columns: 96px minmax(0, 1fr) 46px;
+  }
+  .pp-tile dd {
+    font-size: 1.3rem;
+  }
+}
+
+.pp-adv-total .num,
+.pp-tile dd .num {
+  font: inherit;
+  color: inherit;
+}
+
+@media (max-width: 760px) {
+  .pp-shots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pp-shots .shot-cap {
+    padding: 20px 8px 7px;
+    font-size: 0.78rem;
+  }
+  .pp-shots .shot-cap .mono {
+    display: none;
+  }
+}

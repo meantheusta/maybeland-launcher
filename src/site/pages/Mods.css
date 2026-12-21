@@ -1,0 +1,206 @@
+/* Карточки модов: картинка с Modrinth, имя, описание, загрузчик и файл под нашу версию. */
+
+.mods-intro {
+  font-size: 1.05rem;
+  color: var(--dim);
+}
+
+.mods-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.mods-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1100px) {
+  .mods-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mods-grid > * {
+  display: flex;
+}
+
+.mod-card {
+  --mod-tint: var(--link);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  transition: border-color var(--fast) linear;
+}
+
+.mod-card:hover {
+  border-color: color-mix(in srgb, var(--mod-tint) 55%, var(--line-strong));
+}
+
+.mod-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  background: var(--slot);
+  border-bottom: 1px solid var(--line);
+}
+
+.mod-art > img:first-child:not(.mod-icon) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s var(--ease-out);
+}
+
+.mod-card:hover .mod-art > img:first-child:not(.mod-icon) {
+  transform: scale(1.04);
+}
+
+.mod-art.is-icon {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--mod-tint) 26%, transparent), transparent 70%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--mod-tint) 10%, transparent) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--mod-tint) 10%, transparent) 0 1px, transparent 1px 16px),
+    var(--slot);
+}
+
+.mod-icon {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  image-rendering: auto;
+  transition: transform 0.32s var(--ease-out);
+}
+
+.mod-art.is-icon .mod-icon {
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+}
+
+.mod-card:hover .mod-icon {
+  transform: translateY(-2px);
+}
+
+.mod-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 14px;
+}
+
+.mod-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mod-head h3 {
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: 1.08rem;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mod-head h3 a {
+  color: var(--text);
+}
+
+.mod-head h3 a:hover {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.mod-ext {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 550;
+  color: var(--dim);
+}
+
+.mod-ext:hover {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.mod-desc {
+  color: var(--dim);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.mod-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mod-seg button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.84rem;
+}
+
+.mod-seg button:disabled {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--faint) 60%, transparent);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.mod-get {
+  text-decoration: none;
+}
+
+.mod-get:hover {
+  text-decoration: none;
+}
+
+.mod-file {
+  font-size: 0.72rem;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.mods-rules {
+  margin-top: 8px;
+}
+
+@media (max-width: 760px) {
+  .mods-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.mods-tabs {
+  width: max-content;
+  max-width: 100%;
+}

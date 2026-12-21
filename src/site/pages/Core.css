@@ -1,0 +1,685 @@
+/* /core — замеры MaybeLand против ваниллы: главные цифры, поединок при выбранном числе ботов, линии роста нагрузки, таблица, методика. */
+
+.core {
+  min-width: 0;
+  --s-ours: var(--diamond);
+  --s-pumpkin: color-mix(in srgb, var(--lapis) 62%, var(--faint));
+  --s-vanilla: color-mix(in srgb, var(--gold) 70%, var(--faint));
+}
+
+.core-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.core-sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 28px;
+  flex-wrap: wrap;
+}
+
+/* ---- легенда ---- */
+
+.core-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-size: 0.9rem;
+}
+
+.core-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.core-legend li span {
+  color: var(--faint);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+}
+
+.core-legend i,
+.core-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  background: var(--c, var(--faint));
+}
+
+.s-ours { --c: var(--s-ours); }
+.s-pumpkin { --c: var(--s-pumpkin); }
+.s-vanilla { --c: var(--s-vanilla); }
+
+.core-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+/* ---- графики ---- */
+
+.core-chart {
+  margin: 0;
+  min-width: 0;
+  border-top: 2px solid var(--line-strong, var(--line));
+  padding-top: 12px;
+}
+
+.core-chart.big {
+  border-top-color: var(--diamond);
+}
+
+.core-chart figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.core-chart-title {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+.core-chart.big .core-chart-title {
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+}
+
+.core-chart-unit {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+.core-chart-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.core-chart svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.core-chart .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.core-chart .axis {
+  stroke: var(--line-strong, var(--faint));
+  stroke-width: 1;
+}
+
+.core-chart .tick,
+.core-chart .xlab {
+  fill: var(--faint);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.core-chart .xlab {
+  fill: var(--dim);
+  font-size: 13px;
+}
+
+.core-chart .budget {
+  stroke: var(--redstone);
+  stroke-width: 1;
+  stroke-dasharray: 6 5;
+}
+
+.core-chart .budget-t {
+  fill: var(--redstone);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+
+.core-chart .val {
+  fill: var(--dim);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.core-chart .s-ours .val {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.core-chart-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+/* ---- таблица ---- */
+
+.core-details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.core-details > summary {
+  cursor: pointer;
+  width: max-content;
+  font-weight: 600;
+  color: var(--dim);
+  padding: 4px 0;
+}
+
+.core-details > summary:hover {
+  color: var(--text);
+}
+
+.core-details[open] > summary {
+  margin-bottom: 12px;
+}
+
+.core-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  -webkit-overflow-scrolling: touch;
+}
+
+.core-scroll:focus-visible {
+  outline: 2px solid var(--link, var(--diamond));
+  outline-offset: 2px;
+}
+
+.core-t {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.core-t th,
+.core-t td {
+  padding: 9px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.core-t thead th {
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: var(--dim);
+  background: var(--panel);
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.core-t tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+
+.core-t .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.core-bench {
+  min-width: 720px;
+}
+
+.core-bench tbody tr.first > * {
+  border-top: 1px solid var(--line-strong, var(--line));
+}
+
+.core-bench .core-n {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-right: 1px solid var(--line);
+  width: 1%;
+  padding-right: 16px;
+}
+
+.core-bench tbody th[scope='row'] {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.core-bench tr.ours th[scope='row'] {
+  font-weight: 700;
+}
+
+.core-bench .core-date {
+  color: var(--dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- методика ---- */
+
+.core-method {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  max-width: 64rem;
+}
+
+.core-method > div {
+  display: contents;
+}
+
+.core-method dt,
+.core-method dd {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.5;
+}
+
+.core-method dt {
+  font-weight: 600;
+  padding-right: 28px;
+  white-space: nowrap;
+}
+
+.core-method dd {
+  margin: 0;
+  color: var(--dim);
+}
+
+/* ---- сравнение ---- */
+
+.core-cmp {
+  min-width: 680px;
+}
+
+.core-cmp tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+.core-cmp td.ours,
+.core-cmp th.ours {
+  font-weight: 600;
+}
+
+.core-cmp th.ours {
+  color: var(--diamond);
+}
+
+/* ---- медиа из админки ---- */
+
+.core-show {
+  width: 100%;
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+  overflow: hidden;
+}
+
+.core-cap {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 0.84rem;
+  color: var(--dim);
+}
+
+.core-show-media {
+  width: 100%;
+}
+
+.core-show img,
+.core-show video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .core-chart-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .core-t {
+    font-size: 0.86rem;
+  }
+  .core-t th,
+  .core-t td {
+    padding: 8px 10px;
+  }
+  .core-method {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .core-method dt {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .core-method dd {
+    padding-top: 2px;
+  }
+  .core-bench {
+    min-width: 600px;
+    font-size: 0.8rem;
+  }
+}
+
+/* ---- шапка и главные цифры ---- */
+
+.core-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.core-sub {
+  margin: 0;
+  color: var(--dim);
+  font-size: 1rem;
+}
+
+.core-hero {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  border-top: 2px solid var(--diamond);
+  border-bottom: 1px solid var(--line);
+}
+
+.core-hero li {
+  display: grid;
+  gap: 4px;
+  padding: 22px 24px 20px 0;
+  min-width: 0;
+}
+
+.core-hero li + li {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+}
+
+.core-hero b {
+  font-family: var(--pixel);
+  font-weight: 400;
+  font-size: clamp(3rem, 7vw, 5.2rem);
+  line-height: 0.95;
+  color: var(--diamond);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.core-hero span {
+  font-weight: 600;
+  font-size: 1.02rem;
+  text-wrap: balance;
+}
+
+.core-hero em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--faint);
+}
+
+/* ---- лицом к лицу ---- */
+
+.core-vs {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.core-vs-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.core-vs-label {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.core-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  background: var(--slot);
+}
+
+.core-seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font: 600 0.95rem var(--mono);
+  font-variant-numeric: tabular-nums;
+  min-width: 52px;
+  min-height: 40px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.core-seg button + button {
+  border-left: 1px solid var(--line);
+}
+
+.core-seg button:hover {
+  color: var(--text);
+}
+
+.core-seg button.on {
+  background: var(--diamond);
+  color: var(--ink);
+}
+
+.core-seg button:focus-visible {
+  outline: 2px solid var(--diamond);
+  outline-offset: 2px;
+}
+
+.core-vs-rows {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 4.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.core-vs-row {
+  display: contents;
+}
+
+.core-vs-row > * {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+
+.core-vs-row dt {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  padding-right: 24px;
+  white-space: nowrap;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.core-vs-row dt span {
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+
+.core-vs-row dd {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+}
+
+.core-vs-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.core-vs-bar i {
+  display: block;
+  height: 16px;
+  min-width: 3px;
+  background: var(--c);
+  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.core-vs-bar.s-ours i {
+  height: 22px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25), inset 0 3px 0 rgba(255, 255, 255, 0.25);
+}
+
+.core-vs-bar b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 0.88rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.core-vs-bar.s-ours b {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.core-vs-row dd.core-vs-x {
+  font-family: var(--pixel);
+  font-size: 1.4rem;
+  color: var(--diamond);
+  text-align: right;
+  align-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .core-vs-bar i {
+    transition: none;
+  }
+}
+
+/* ---- линии ---- */
+
+.core-chart .ln {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linejoin: miter;
+}
+
+.core-chart .s-ours .ln {
+  stroke-width: 3;
+}
+
+.core-chart .area {
+  fill: var(--c);
+  fill-opacity: 0.1;
+}
+
+.core-chart .pt {
+  fill: var(--c);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.core-chart .val {
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .core-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .core-hero li,
+  .core-hero li + li {
+    padding: 16px 0;
+    border-left: 0;
+  }
+  .core-hero li + li {
+    border-top: 1px solid var(--line);
+  }
+  .core-vs-rows {
+    grid-template-columns: minmax(0, 1fr) 3.5rem;
+  }
+  .core-vs-row dt {
+    grid-column: 1 / -1;
+    padding: 12px 0 0;
+    border-bottom: 0;
+  }
+  .core-vs-row dd {
+    padding-top: 8px;
+  }
+  .core-seg {
+    width: 100%;
+  }
+  .core-seg button {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.core-bench td.core-crash {
+  color: var(--dim);
+}
+
+.core-vs-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.core-vs-down {
+  margin: 0;
+  justify-self: start;
+  max-width: 60ch;
+  padding-left: 10px;
+  border-left: 3px solid var(--c, var(--faint));
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.core-chart .s-pumpkin .ln {
+  stroke-dasharray: 7 4;
+}

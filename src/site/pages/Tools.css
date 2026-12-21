@@ -1,0 +1,239 @@
+/* ============================================================================
+   Мастерская — модели, стойки, мапарты.
+   Только свои классы: models- / stands- / maps-. Токены и бевелы — из theme.css.
+   Ни одного радиуса, никаких мягких теней: глубину даёт свет.
+   ========================================================================= */
+
+/* ---- модели: каталог плиток --------------------------------------------- */
+
+.models-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+/* Плитка-слот: вдавлена в панель, как ячейка инвентаря. */
+.models-tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.models-tile:hover {
+  background: var(--slot-hi);
+}
+
+/* Выбранная модель: золотая грань, как активный слот. */
+.models-tile.is-on {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.models-pick {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px 7px;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.models-cube {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--dim);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.models-tile.is-on .models-cube {
+  color: var(--ink);
+  background: var(--gold);
+}
+
+.models-pick b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.models-parts {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.models-del {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--faint);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.models-del:hover:not(:disabled) {
+  color: var(--redstone);
+  background: var(--panel-2);
+}
+
+.models-del:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---- стойки ------------------------------------------------------------- */
+
+/* Сцена ниже панели не нужна: держим её в разумной колонке по центру. */
+.stands-stage {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+/* Готовые позы: меню плиток, как список действий. Семь штук не влезают в .seg. */
+.stands-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 4px;
+}
+
+.stands-preset {
+  padding: 7px 8px;
+  min-height: 32px;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.stands-preset:hover {
+  background: var(--slot-hi);
+}
+
+/* Текущая поза: вдавлена и залита золотом, как выбранный пункт меню. */
+.stands-preset[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 700;
+  background: var(--gold);
+  box-shadow: none;
+}
+
+/* Строка команды: код слева, копирование справа; длинное ломается по словам. */
+.stands-cmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.stands-cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+/* ---- мапарты: миниатюры ------------------------------------------------- */
+
+.maps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.maps-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+/* Витрина миниатюры: холст Thumb держит свои пропорции сам (16 px на карту). */
+.maps-thumb {
+  padding: 4px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.maps-thumb .thumb {
+  width: 100%;
+  height: auto;
+}
+
+.maps-name {
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.maps-meta {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.maps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+}
+
+/* ---- телефон ------------------------------------------------------------ */
+
+@media (max-width: 560px) {
+  .models-grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+
+  .maps-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}

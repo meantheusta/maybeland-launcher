@@ -1,14 +1,17 @@
 import React from 'react'
 import { RefreshCw } from 'lucide-react'
-import type { LauncherSettings, LauncherState } from '../../shared/types'
+import type { LauncherSettings, LauncherState, UpdateState } from '../../shared/types'
 
 interface SettingsPageProps {
   state: LauncherState
   onSave: (patch: Partial<LauncherSettings>) => void
   onDetectJava: () => void
+  updateState?: UpdateState | null
+  onCheckUpdates?: () => void
+  onInstallUpdate?: () => void
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ state, onSave, onDetectJava }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ state, onSave, onDetectJava, updateState, onCheckUpdates, onInstallUpdate }) => {
   const { settings, systemMemoryMb, detectedJava, dataDir, manifest } = state
   const maxAllowed = Math.max(2048, Math.min(32768, Math.floor((systemMemoryMb * 0.85) / 512) * 512))
   const requiredJava = manifest?.javaVersion || 25
@@ -131,6 +134,39 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ state, onSave, onDet
         <div className="dim mono" style={{ fontSize: '0.78rem' }}>
           Папка данных: {dataDir}
         </div>
+      </section>
+
+      <section className="panel stack">
+        <div className="panel-title">
+          <span>Обновления лаунчера</span>
+          <span className="mono dim">v{updateState?.currentVersion || '1.2.0'}</span>
+        </div>
+        <div className="row between" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <span className="dim" style={{ fontSize: '0.86rem' }}>
+            {updateState?.message || 'Автоматические обновления через maybe-land.ru'}
+          </span>
+          <div className="row" style={{ gap: 8 }}>
+            {updateState?.status === 'downloaded' ? (
+              <button className="btn go sm" onClick={onInstallUpdate}>
+                Установить и перезапустить
+              </button>
+            ) : (
+              <button
+                className="btn sm"
+                disabled={updateState?.status === 'checking' || updateState?.status === 'downloading' || updateState?.status === 'unsupported'}
+                onClick={onCheckUpdates}
+              >
+                <RefreshCw size={13} />
+                <span>{updateState?.status === 'checking' ? 'Проверка…' : 'Проверить обновления'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+        {updateState?.status === 'downloading' && typeof updateState.percent === 'number' && (
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: updateState.percent + '%' }} />
+          </div>
+        )}
       </section>
     </div>
   )

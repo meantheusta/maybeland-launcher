@@ -1,0 +1,263 @@
+/* ============================================================================
+   Профиль: карточка игрока и форма её правки
+   ========================================================================= */
+
+.prof-form {
+  min-width: 0;
+}
+
+.prof-avatar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* Голова в слоте — как предмет в инвентаре. */
+.prof-portrait {
+  flex: none;
+  padding: 4px;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.prof-avatar-side {
+  flex: 1;
+  min-width: 0;
+}
+
+.prof-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prof-swatch {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.prof-swatch:hover {
+  filter: brightness(1.12);
+}
+
+.prof-swatch-auto {
+  background: var(--diamond);
+}
+
+/* Выбранный цвет: золотая рамка и тёмный зазор внутри. */
+.prof-swatch[aria-pressed='true'] {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--bg);
+}
+
+.prof-color {
+  width: 40px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  background: var(--slot);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.prof-color::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.prof-color::-webkit-color-swatch {
+  border: 0;
+}
+
+.prof-color::-moz-color-swatch {
+  border: 0;
+}
+
+.prof-counter {
+  text-align: right;
+}
+
+.prof-actions {
+  justify-content: flex-end;
+}
+
+/* ---- оформление профиля ------------------------------------------------- */
+
+.prof-look-title {
+  margin-top: 10px;
+}
+
+.prof-look {
+  --acc: var(--link);
+}
+
+.prof-banners {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.prof-banner {
+  position: relative;
+  height: 58px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background-color: color-mix(in srgb, var(--acc) 30%, var(--bg-deep));
+  cursor: pointer;
+  transition: border-color var(--fast) linear, transform var(--fast) var(--ease-out);
+}
+
+.prof-banner span {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.prof-banner:hover {
+  transform: translateY(-1px);
+}
+
+.prof-banner[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--bg);
+}
+
+.prof-look-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.prof-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+}
+
+.prof-order li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.prof-order li:first-child {
+  border-top: 0;
+}
+
+.prof-order li.is-off {
+  color: var(--faint);
+}
+
+.prof-order .spacer {
+  flex: 1;
+}
+
+.prof-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+
+.prof-shot {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--slot);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.prof-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.prof-shot[aria-pressed='true'] {
+  border: 2px solid var(--acc);
+}
+
+.prof-shot:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.prof-shot b {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 18px;
+  padding: 0 4px;
+  background: var(--acc);
+  color: #fff;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+/* Мои теги */
+
+.prof-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prof-tag {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+.prof-tag.is-on {
+  border-color: var(--emerald);
+}
+
+.prof-tag input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.prof-tag-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--faint);
+}
+
+.prof-tag.is-on .prof-tag-box {
+  border-color: var(--emerald);
+  background: radial-gradient(var(--emerald) 0 0) center / 6px 6px no-repeat;
+}
+
+.prof-tag input:focus-visible + .prof-tag-box {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.prof-tag-note {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+

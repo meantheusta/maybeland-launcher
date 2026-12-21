@@ -1,0 +1,110 @@
+.ed {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+}
+
+.ed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--slot);
+}
+
+.ed-btn,
+.ed-select {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: 600 0.78rem var(--body);
+  cursor: pointer;
+}
+
+.ed-select {
+  border-color: var(--line);
+  background: var(--panel);
+  margin-right: 4px;
+}
+
+.ed-btn:hover,
+.ed-select:hover {
+  border-color: var(--line-strong);
+}
+
+.ed-btn.is-on {
+  border-color: var(--link);
+  color: var(--link);
+}
+
+.ed-color {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+.ed-color input {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ed-spacer {
+  flex: 1;
+}
+
+.ed-link {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ed-link .input {
+  flex: 1;
+}
+
+.ed .ed-area,
+.ed .tiptap,
+.ed-preview {
+  min-height: 160px;
+  padding: 12px 14px;
+  outline: none;
+}
+
+.ed .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.ed-hint {
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font: 0.68rem/1.4 var(--mono);
+}
+
+.ed .tiptap img,
+.ed-preview img {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 760px) {
+  .ed-hint {
+    display: none;
+  }
+}

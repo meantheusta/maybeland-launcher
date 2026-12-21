@@ -1,0 +1,85 @@
+.feat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.feat-grid > * {
+  display: flex;
+}
+
+.feat-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  transition: border-color var(--fast) linear;
+}
+
+.feat-card:hover {
+  border-color: var(--line-strong);
+}
+
+.feat-art {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--slot);
+}
+
+.feat-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s var(--ease-out);
+}
+
+.feat-card:hover .feat-art img {
+  transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feat-card:hover .feat-art img {
+    transform: none;
+  }
+}
+
+.feat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 18px;
+}
+
+.feat-body h2 {
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.feat-desc {
+  color: var(--dim);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.feat-desc p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1100px) {
+  .feat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .feat-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
