@@ -69,13 +69,25 @@ function PasskeysPanel({ state, reload }) {
   const id = useId()
 
   useEffect(() => {
-    setSupported(typeof window !== 'undefined' && Boolean(window.PublicKeyCredential) && window.isSecureContext)
+    setSupported(Boolean(window.maybeland?.sitePasskeyRegister) || (typeof window !== 'undefined' && Boolean(window.PublicKeyCredential) && window.isSecureContext))
   }, [])
 
   const add = async (event) => {
     event.preventDefault()
     setAdding(true)
     try {
+      if (window.maybeland?.sitePasskeyRegister) {
+        const res = await window.maybeland.sitePasskeyRegister(name.trim())
+        if (!res?.ok) {
+          if (res?.cancelled) toast.error('Добавление ключа отменено')
+          else toast.error(res?.error || 'Ключ не добавлен')
+          return
+        }
+        setName('')
+        toast.ok('Ключ добавлен')
+        await reload()
+        return
+      }
       const { startRegistration } = await import('@simplewebauthn/browser')
       const options = await api.post('/security/passkeys/options')
       const credential = await startRegistration({ optionsJSON: options })

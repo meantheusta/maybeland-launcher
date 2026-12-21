@@ -26,6 +26,7 @@ import {
   toggleInstanceMod,
 } from './instances'
 import { launchMinecraftProcess } from './minecraft'
+import { openPasskeyLoginWindow, openPasskeyRegisterWindow } from './passkey'
 import { SiteApiClient } from './siteApi'
 import { LauncherStore } from './store'
 import { LauncherUpdater } from './updater'
@@ -453,6 +454,35 @@ function registerIpc(): void {
     }
     const state = await refreshSiteData()
     return { ok: true, state }
+  })
+
+  ipcMain.handle('site:passkeyLogin', async () => {
+    const iconPath = path.resolve(__dirname, '../../assets/icon.png')
+    const res = await openPasskeyLoginWindow({
+      parent: mainWindow,
+      siteOrigin: getSiteOrigin(),
+      allowedHosts: ALLOWED_HOSTS,
+      iconPath,
+    })
+    if (!res.ok || !res.token) {
+      return { ok: false, cancelled: res.cancelled, error: res.error }
+    }
+    store.saveSecrets({ siteToken: res.token })
+    const state = await refreshSiteData()
+    return { ok: true, state }
+  })
+
+  ipcMain.handle('site:passkeyRegister', async (_e, keyName?: string) => {
+    const iconPath = path.resolve(__dirname, '../../assets/icon.png')
+    const token = store.getSecrets().siteToken || ''
+    return openPasskeyRegisterWindow({
+      parent: mainWindow,
+      siteOrigin: getSiteOrigin(),
+      allowedHosts: ALLOWED_HOSTS,
+      iconPath,
+      sessionToken: token,
+      keyName: typeof keyName === 'string' ? keyName : '',
+    })
   })
 
   ipcMain.handle('site:logout', async () => {

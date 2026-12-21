@@ -27,6 +27,8 @@ export interface MaybeLandBridge {
   >
   site2fa: (ticket: string, code: string) => Promise<{ ok: boolean; state?: LauncherState; error?: string }>
   siteVerify2fa: (ticket: string, code: string) => Promise<{ ok: boolean; state?: LauncherState; error?: string }>
+  sitePasskeyLogin: () => Promise<{ ok: boolean; state?: LauncherState; cancelled?: boolean; error?: string }>
+  sitePasskeyRegister: (keyName?: string) => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>
   siteLogout: () => Promise<LauncherState>
   msStartDeviceCode: () => Promise<{ ok: boolean; prompt?: DeviceCodePrompt; error?: string }>
   msCancelDeviceCode: () => Promise<void>
@@ -56,6 +58,8 @@ const bridge: MaybeLandBridge = {
   siteLogin: (nickname, password) => ipcRenderer.invoke('site:login', nickname, password),
   site2fa: (ticket, code) => ipcRenderer.invoke('site:2fa', ticket, code),
   siteVerify2fa: (ticket, code) => ipcRenderer.invoke('site:2fa', ticket, code),
+  sitePasskeyLogin: () => ipcRenderer.invoke('site:passkeyLogin'),
+  sitePasskeyRegister: (keyName) => ipcRenderer.invoke('site:passkeyRegister', keyName),
   siteLogout: () => ipcRenderer.invoke('site:logout'),
   msStartDeviceCode: () => ipcRenderer.invoke('ms:startDeviceCode'),
   msCancelDeviceCode: () => ipcRenderer.invoke('ms:cancelDeviceCode'),

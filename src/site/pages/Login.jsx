@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
-import { useAction, useSession, useTitle } from '../lib/state'
+import { useAction, useSession, useTitle, useToast } from '../lib/state'
 import { Icon } from '../ui/kit'
 
 export function LoginPage() {
@@ -10,6 +10,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [run, busy] = useAction()
+  const toast = useToast()
   const [tab, setTab] = useState('login')
   const [form, setForm] = useState({ nickname: '', password: '' })
   const [ticket, setTicket] = useState('')
@@ -17,7 +18,7 @@ export function LoginPage() {
   const [passkeyOk, setPasskeyOk] = useState(false)
 
   useEffect(() => {
-    setPasskeyOk(Boolean(window.PublicKeyCredential) && window.isSecureContext)
+    setPasskeyOk(Boolean(window.maybeland?.sitePasskeyLogin) || (Boolean(window.PublicKeyCredential) && window.isSecureContext))
   }, [])
 
   const afterLogin = () => {
@@ -43,6 +44,22 @@ export function LoginPage() {
   }
 
   const passkeyLogin = async () => {
+    if (window.maybeland?.sitePasskeyLogin) {
+      const done = await run(async () => {
+        const res = await window.maybeland.sitePasskeyLogin()
+        if (!res?.ok) {
+          if (res?.cancelled) return false
+          throw new Error(res?.error || 'Не удалось войти с ключом доступа')
+        }
+        await session.refresh()
+        return true
+      })
+      if (done === true) {
+        toast.ok('Вы вошли')
+        afterLogin()
+      }
+      return
+    }
     const done = await run(async () => {
       const { startAuthentication } = await import('@simplewebauthn/browser')
       const options = await api.post('/passkeys/login/options')
