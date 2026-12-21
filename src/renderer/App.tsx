@@ -186,6 +186,38 @@ export const App: React.FC = () => {
     }
   }, [location.pathname, navigate])
 
+  // Перехват кликов по ссылкам на map.maybe-land.ru — открываем встроенную вкладку «Карта мира»
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!anchor) return
+      const href = anchor.getAttribute('href') || ''
+      if (!/^https?:\/\//i.test(href)) return
+      try {
+        const u = new URL(href)
+        if (u.hostname === 'map.maybe-land.ru') {
+          e.preventDefault()
+          e.stopPropagation()
+          navigate('/map?target=' + encodeURIComponent(u.toString()))
+        }
+      } catch {}
+    }
+    document.addEventListener('click', onDocClick, true)
+    return () => document.removeEventListener('click', onDocClick, true)
+  }, [navigate])
+
+  // Синхронизируем сайт-пользователя в main-процесс после входа/выхода через встроенный сайт
+  useEffect(() => {
+    if (!state || session.loading) return
+    const sessNick = session.user?.nickname || null
+    const mainNick = state.siteUser?.nickname || null
+    if (sessNick !== mainNick) {
+      void window.maybeland.refreshSite()
+    }
+  }, [session.loading, session.user?.nickname, state?.siteUser?.nickname])
+
   // Синхронизация темы и origin для WebSocket войса
   useEffect(() => {
     if (!state) return
@@ -264,7 +296,8 @@ export const App: React.FC = () => {
   const isWideRoute =
     location.pathname.startsWith('/messages') ||
     location.pathname.startsWith('/map') ||
-    location.pathname === '/chat'
+    location.pathname === '/chat' ||
+    location.pathname === '/console'
 
   return (
     <InitialData.Provider value={null}>
@@ -282,6 +315,9 @@ export const App: React.FC = () => {
         <div className="ml-body">
           <Sidebar
             state={state}
+            progress={progress}
+            onLaunch={(packId) => void handleLaunch(packId)}
+            onKill={() => void window.maybeland.gameKill()}
             onAuthMode={(mode: AuthMode) => saveSettings({ authMode: mode })}
             onOfflineNick={(offlineNickname: string) => saveSettings({ offlineNickname })}
             onOpenMsLogin={() => void openMsLogin()}

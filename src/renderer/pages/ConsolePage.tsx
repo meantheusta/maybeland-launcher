@@ -10,8 +10,8 @@ interface ConsolePageProps {
 }
 
 export const ConsolePage: React.FC<ConsolePageProps> = ({ lines, running, onClear, onKill }) => {
-  const [onlyErrors, setOnlyErrors] = useState(false)
   const [autoScroll, setAutoScroll] = useState(true)
+  const [onlyErrors, setOnlyErrors] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
 
   const visible = onlyErrors ? lines.filter((l) => l.stream === 'stderr') : lines
@@ -27,45 +27,62 @@ export const ConsolePage: React.FC<ConsolePageProps> = ({ lines, running, onClea
   }
 
   return (
-    <div className="stack" style={{ height: '100%' }}>
-      <div className="row between">
-        <h2 className="pixel">Консоль</h2>
-        <div className="row">
+    <div className="ml-console-page">
+      <div className="ml-console-toolbar">
+        <div className="row" style={{ gap: 10 }}>
+          <span className="ml-map-title">Консоль</span>
+          <span className="mono dim" style={{ fontSize: '0.74rem' }}>
+            {visible.length} строк
+          </span>
+          <div className="ml-seg">
+            <button
+              type="button"
+              className={!onlyErrors ? 'active' : ''}
+              onClick={() => setOnlyErrors(false)}
+            >
+              Все
+            </button>
+            <button
+              type="button"
+              className={onlyErrors ? 'active' : ''}
+              onClick={() => setOnlyErrors(true)}
+            >
+              Ошибки
+            </button>
+          </div>
+        </div>
+
+        <div className="row" style={{ gap: 6 }}>
           <button
-            className={'btn sm' + (onlyErrors ? ' danger' : '')}
-            onClick={() => setOnlyErrors((v) => !v)}
-          >
-            {onlyErrors ? 'Только ошибки' : 'Все строки'}
-          </button>
-          <button
-            className={'btn sm' + (autoScroll ? ' diamond' : '')}
+            type="button"
+            className={'ml-preset-btn' + (autoScroll ? ' active' : '')}
             onClick={() => setAutoScroll((v) => !v)}
           >
             Автопрокрутка
           </button>
-          <button className="btn sm" onClick={copyAll}>
+          <button type="button" className="btn sm" onClick={copyAll}>
             <Copy size={13} />
             <span>Копировать</span>
           </button>
-          <button className="btn sm" onClick={onClear}>
+          <button type="button" className="btn sm" onClick={onClear}>
             <Trash2 size={13} />
             <span>Очистить</span>
           </button>
           {running && (
-            <button className="btn danger sm" onClick={onKill}>
-              <Square size={13} />
+            <button type="button" className="btn danger sm" onClick={onKill}>
+              <Square size={13} fill="currentColor" />
               <span>Остановить</span>
             </button>
           )}
         </div>
       </div>
 
-      <div className="console-box" ref={boxRef}>
+      <div className="ml-console-viewport" ref={boxRef}>
         {visible.length === 0 ? (
           <div className="dim">Вывод процесса Minecraft появится здесь после запуска.</div>
         ) : (
           visible.map((line, i) => (
-            <div key={i} className={'console-line ' + line.stream}>
+            <div key={i} className={'ml-console-line ' + line.stream}>
               {line.text}
             </div>
           ))

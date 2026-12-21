@@ -7,6 +7,34 @@ const MS_SCOPE = 'XboxLive.signin offline_access'
 const MS_DEVICE_URL = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode'
 const MS_TOKEN_URL = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token'
 
+export function resolveOfflineNickname(
+  offlineNickname: string,
+  siteUserNickname?: string | null
+): string {
+  const locked = typeof siteUserNickname === 'string' ? siteUserNickname.trim() : ''
+  if (locked) return locked.slice(0, 16)
+  const custom = typeof offlineNickname === 'string' ? offlineNickname.trim() : ''
+  return (custom || 'Player').slice(0, 16)
+}
+
+export function resolveInternalNavigationRoute(url: string): string | null {
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+    if (u.hostname === 'map.maybe-land.ru') {
+      return '/map?target=' + encodeURIComponent(u.toString())
+    }
+    if (
+      (u.hostname === 'maybe-land.ru' || u.hostname === 'www.maybe-land.ru') &&
+      !u.pathname.startsWith('/uploads/') &&
+      !u.pathname.startsWith('/api/')
+    ) {
+      return u.pathname + u.search + u.hash
+    }
+  } catch {}
+  return null
+}
+
 export function createOfflineProfile(nickname: string): { id: string; name: string; accessToken: string } {
   const clean = nickname.trim().slice(0, 16) || 'Player'
   const uuid = getOfflineUUID(clean)

@@ -1,18 +1,17 @@
 import React, { useState } from 'react'
 import { Download, FolderOpen, Play, RefreshCw, Sliders, Trash2, X } from 'lucide-react'
-import type { LauncherState, ModItem, ProgressEvent, SitePack } from '../../shared/types'
-import { SafeHtml } from '../components/SafeHtml'
+import type { LauncherState, ModItem, ProgressEvent } from '../../shared/types'
 
 interface PacksPageProps {
   state: LauncherState
   progress: ProgressEvent | null
-  onInstall: (packId: string) => Promise<void>
-  onDelete: (packId: string) => Promise<void>
+  onInstall: (packId: string) => void
   onLaunch: (packId: string) => void
+  onDelete: (packId: string) => void
 }
 
-function formatBytes(bytes?: number): string {
-  if (!bytes || bytes <= 0) return ''
+function formatSize(bytes?: number): string {
+  if (!bytes) return ''
   const mb = bytes / (1024 * 1024)
   return mb >= 1 ? mb.toFixed(1) + ' МБ' : Math.round(bytes / 1024) + ' КБ'
 }
@@ -21,200 +20,213 @@ export const PacksPage: React.FC<PacksPageProps> = ({
   state,
   progress,
   onInstall,
-  onDelete,
   onLaunch,
+  onDelete,
 }) => {
+  const { manifest, installed, settings, runningPackId } = state
+  const mcVersion = manifest?.mcVersion || '26.4'
   const [modsModalPack, setModsModalPack] = useState<{ id: string; title: string } | null>(null)
-  const [modsList, setModsList] = useState<ModItem[]>([])
-  const [busyPackId, setBusyPackId] = useState<string | null>(null)
-
-  const mcVersion = state.manifest?.mcVersion || '26.4'
-  const siteBase = state.settings.siteUrl.replace(/\/+$/, '')
-  const sitePacks: SitePack[] = state.manifest?.packs || []
+  const [mods, setMods] = useState<ModItem[]>([])
 
   const openMods = async (id: string, title: string) => {
-    const items = await window.maybeland.packListMods(id)
-    setModsList(items)
     setModsModalPack({ id, title })
+    const list = await window.maybeland.packListMods(id)
+    setMods(list)
   }
 
   const toggleMod = async (fileName: string) => {
     if (!modsModalPack) return
     const next = await window.maybeland.packToggleMod(modsModalPack.id, fileName)
-    setModsList(next)
+    setMods(next)
   }
 
-  const runInstall = async (packId: string) => {
-    setBusyPackId(packId)
-    try {
-      await onInstall(packId)
-    } finally {
-      setBusyPackId(null)
-    }
-  }
+  const isBusy =
+    progress !== null &&
+    progress.stage !== 'idle' &&
+    progress.stage !== 'error' &&
+    progress.stage !== 'running'
 
-  const renderPackStatus = (pack: SitePack) => {
-    const inst = state.installed[pack.id]
-    const file = pack.files?.[0]
-    if (!inst) return { kind: 'none' as const, label: 'Не установлена', cls: '' }
-    if (file?.sha256 && inst.sha256 && file.sha256.toLowerCase() !== inst.sha256.toLowerCase()) {
-      return { kind: 'update' as const, label: 'Есть обновление', cls: 'warn' }
-    }
-    return { kind: 'installed' as const, label: 'Установлена', cls: 'ok' }
-  }
+  const enabledCount = mods.filter((m) => m.enabled).length
 
   return (
-    <div className="stack">
-      <div className="row between">
-        <h2 className="pixel">Сборки MaybeLand</h2>
-        <span className="badge info">Minecraft {mcVersion}</span>
+    <div className="stack" style={{ gap: 18 }}>
+      <div className="ml-page-head" style={{ marginBottom: 0 }}>
+        <h1 className="ml-page-title">Сборки</h1>
+        <span className="ml-chip accent">MC {mcVersion}</span>
       </div>
 
       {progress && progress.stage !== 'idle' && (
-        <div className="panel">
-          <div className="progress-wrap">
-            <div className="row between" style={{ fontSize: '0.82rem' }}>
-              <span>{progress.message}</span>
-              {typeof progress.percent === 'number' && <span className="mono">{progress.percent}%</span>}
-            </div>
-            <div className="progress-track">
-              <div
-                className={'progress-fill' + (progress.stage === 'error' ? ' error' : '')}
-                style={{ width: (progress.percent ?? 100) + '%' }}
-              />
-            </div>
+        <div className="ml-launch-hero" style={{ padding: '12px 16px', gap: 8 }}>
+          <div className="row between" style={{ fontSize: '0.82rem' }}>
+            <span>{progress.message}</span>
+            {typeof progress.percent === 'number' && <span className="mono">{progress.percent}%</span>}
+          </div>
+          <div className="ml-progress-track">
+            <div
+              className={'ml-progress-fill' + (progress.stage === 'error' ? ' error' : '')}
+              style={{ width: (progress.percent ?? 100) + '%' }}
+            />
           </div>
         </div>
       )}
 
-      <div className="grid-2">
-        {sitePacks.map((pack) => {
-          const st = renderPackStatus(pack)
-          const file = pack.files?.[0]
-          const loaderLabel = (file?.loader || 'fabric').toUpperCase() + ' ' + mcVersion
-          const coverUrl = pack.image
-            ? /^https?:\/\//i.test(pack.image)
-              ? pack.image
-              : siteBase + pack.image
-            : ''
-          const isBusy = busyPackId === pack.id
+      <div className="ml-packs-grid">
+        {(manifest?.packs || []).map((pack) => {
+          const inst = installed[pack.id]
+          const mainFile = pack.files?.[0]
+          const needsUpdate = Boolean(inst && mainFile?.sha256 && inst.sha256 !== mainFile.sha256)
+          const selected = settings.selectedPackId === pack.id
 
           return (
-            <div
-              key={pack.id}
-              className={'pack-card' + (state.settings.selectedPackId === pack.id ? ' selected' : '')}
-            >
-              {coverUrl && <img className="pack-cover" src={coverUrl} alt={pack.title} />}
-
-              <div className="row between">
-                <h3 style={{ fontSize: '1.05rem' }}>{pack.title}</h3>
-                <span className={'badge ' + st.cls}>{st.label}</span>
+            <div key={pack.id} className={'ml-pack-item' + (selected ? ' selected' : '')}>
+              <div className="ml-pack-head">
+                <h3 className="ml-pack-title">{pack.title}</h3>
+                {needsUpdate ? (
+                  <span className="badge warn">Обновление</span>
+                ) : inst ? (
+                  <span className="badge ok">Установлена</span>
+                ) : (
+                  <span className="badge">Не установлена</span>
+                )}
               </div>
 
-              <div className="row">
-                <span className="badge info">{loaderLabel}</span>
-                {file?.size ? <span className="badge">{formatBytes(file.size)}</span> : null}
-                {file?.archiveType ? <span className="badge">.{file.archiveType}</span> : null}
+              {pack.description && <p className="ml-pack-desc">{pack.description}</p>}
+
+              <div className="ml-chip-row">
+                <span className="ml-chip accent">{(mainFile?.loader || 'fabric').toUpperCase()}</span>
+                {mainFile?.size ? <span className="ml-chip">{formatSize(mainFile?.size)}</span> : null}
+                {selected && <span className="ml-chip live">Выбрана</span>}
               </div>
 
-              {pack.description && <SafeHtml html={pack.description} className="pack-desc" />}
-
-              <div className="row" style={{ marginTop: 'auto', paddingTop: 6 }}>
-                {st.kind === 'none' && (
-                  <button className="btn go sm" disabled={isBusy} onClick={() => void runInstall(pack.id)}>
-                    <Download size={14} />
-                    <span>{isBusy ? 'Установка...' : 'Установить'}</span>
-                  </button>
-                )}
-
-                {st.kind === 'update' && (
-                  <button className="btn go sm" disabled={isBusy} onClick={() => void runInstall(pack.id)}>
-                    <RefreshCw size={14} />
-                    <span>{isBusy ? 'Обновление...' : 'Обновить'}</span>
-                  </button>
-                )}
-
-                {st.kind === 'installed' && (
+              <div className="ml-pack-actions">
+                {inst ? (
                   <>
-                    <button className="btn go sm" onClick={() => onLaunch(pack.id)}>
-                      <Play size={14} />
+                    <button
+                      type="button"
+                      className="btn go sm"
+                      disabled={isBusy || runningPackId !== null}
+                      onClick={() => onLaunch(pack.id)}
+                    >
+                      <Play size={13} fill="currentColor" />
                       <span>Играть</span>
                     </button>
-                    <button className="btn sm" onClick={() => void openMods(pack.id, pack.title)}>
-                      <Sliders size={14} />
+                    {needsUpdate && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={isBusy}
+                        onClick={() => onInstall(pack.id)}
+                      >
+                        <RefreshCw size={13} />
+                        <span>Обновить</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => void openMods(pack.id, pack.title)}
+                    >
+                      <Sliders size={13} />
                       <span>Моды</span>
                     </button>
-                    <button className="btn sm" onClick={() => void window.maybeland.packOpenFolder(pack.id)}>
-                      <FolderOpen size={14} />
-                      <span>Папка</span>
-                    </button>
                     <button
+                      type="button"
                       className="btn sm"
-                      disabled={isBusy}
-                      onClick={() => void runInstall(pack.id)}
-                      title="Переустановить"
+                      title="Открыть папку"
+                      onClick={() => void window.maybeland.packOpenFolder(pack.id)}
                     >
-                      <RefreshCw size={14} />
+                      <FolderOpen size={13} />
                     </button>
                     <button
+                      type="button"
                       className="btn danger sm"
-                      onClick={() => void onDelete(pack.id)}
+                      style={{ marginLeft: 'auto' }}
+                      disabled={runningPackId === pack.id}
                       title="Удалить сборку"
+                      onClick={() => onDelete(pack.id)}
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={13} />
                     </button>
                   </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn go sm"
+                    disabled={isBusy}
+                    onClick={() => onInstall(pack.id)}
+                  >
+                    <Download size={13} />
+                    <span>Установить</span>
+                  </button>
                 )}
               </div>
             </div>
           )
         })}
-      </div>
 
-      <div className="panel-title" style={{ marginTop: 6 }}>
-        <span>Встроенные профили</span>
-      </div>
-
-      <div className="grid-2">
-        <div className={'pack-card' + (state.settings.selectedPackId === 'vanilla-26.4' ? ' selected' : '')}>
-          <div className="row between">
-            <h3>Ванилла {mcVersion}</h3>
+        <div className={'ml-pack-item' + (settings.selectedPackId === 'vanilla-26.4' ? ' selected' : '')}>
+          <div className="ml-pack-head">
+            <h3 className="ml-pack-title">Ванилла {mcVersion}</h3>
             <span className="badge ok">Встроен</span>
           </div>
-          <div className="row">
-            <span className="badge">Чистая игра без модов</span>
+          <div className="ml-chip-row">
+            <span className="ml-chip">VANILLA {mcVersion}</span>
+            {settings.selectedPackId === 'vanilla-26.4' && <span className="ml-chip live">Выбрана</span>}
           </div>
-          <div className="row" style={{ marginTop: 'auto', paddingTop: 6 }}>
-            <button className="btn go sm" onClick={() => onLaunch('vanilla-26.4')}>
-              <Play size={14} />
+          <div className="ml-pack-actions">
+            <button
+              type="button"
+              className="btn go sm"
+              disabled={isBusy || runningPackId !== null}
+              onClick={() => onLaunch('vanilla-26.4')}
+            >
+              <Play size={13} fill="currentColor" />
               <span>Играть</span>
             </button>
-            <button className="btn sm" onClick={() => void window.maybeland.packOpenFolder('vanilla-26.4')}>
-              <FolderOpen size={14} />
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => void window.maybeland.packOpenFolder('vanilla-26.4')}
+            >
+              <FolderOpen size={13} />
               <span>Папка</span>
             </button>
           </div>
         </div>
 
-        <div className={'pack-card' + (state.settings.selectedPackId === 'fabric-26.4' ? ' selected' : '')}>
-          <div className="row between">
-            <h3>Fabric {mcVersion} (чистый)</h3>
+        <div className={'ml-pack-item' + (settings.selectedPackId === 'fabric-26.4' ? ' selected' : '')}>
+          <div className="ml-pack-head">
+            <h3 className="ml-pack-title">Fabric {mcVersion}</h3>
             <span className="badge ok">Встроен</span>
           </div>
-          <div className="row">
-            <span className="badge info">FABRIC {mcVersion}</span>
+          <div className="ml-chip-row">
+            <span className="ml-chip accent">FABRIC {mcVersion}</span>
+            {settings.selectedPackId === 'fabric-26.4' && <span className="ml-chip live">Выбрана</span>}
           </div>
-          <div className="row" style={{ marginTop: 'auto', paddingTop: 6 }}>
-            <button className="btn go sm" onClick={() => onLaunch('fabric-26.4')}>
-              <Play size={14} />
+          <div className="ml-pack-actions">
+            <button
+              type="button"
+              className="btn go sm"
+              disabled={isBusy || runningPackId !== null}
+              onClick={() => onLaunch('fabric-26.4')}
+            >
+              <Play size={13} fill="currentColor" />
               <span>Играть</span>
             </button>
-            <button className="btn sm" onClick={() => void openMods('fabric-26.4', 'Fabric ' + mcVersion)}>
-              <Sliders size={14} />
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => void openMods('fabric-26.4', 'Fabric ' + mcVersion)}
+            >
+              <Sliders size={13} />
               <span>Моды</span>
             </button>
-            <button className="btn sm" onClick={() => void window.maybeland.packOpenFolder('fabric-26.4')}>
-              <FolderOpen size={14} />
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => void window.maybeland.packOpenFolder('fabric-26.4')}
+            >
+              <FolderOpen size={13} />
               <span>Папка</span>
             </button>
           </div>
@@ -225,36 +237,56 @@ export const PacksPage: React.FC<PacksPageProps> = ({
         <div className="modal-backdrop" onClick={() => setModsModalPack(null)}>
           <div className="modal-box wide" onClick={(e) => e.stopPropagation()}>
             <div className="row between">
-              <h3 className="pixel">Моды: {modsModalPack.title}</h3>
-              <button className="win-btn" onClick={() => setModsModalPack(null)}>
-                <X size={16} />
+              <div>
+                <h3 style={{ margin: 0, fontFamily: 'var(--display)', fontSize: '1rem' }}>
+                  Моды · {modsModalPack.title}
+                </h3>
+                <div className="mono dim" style={{ fontSize: '0.74rem', marginTop: 2 }}>
+                  Включено {enabledCount} из {mods.length}
+                </div>
+              </div>
+              <button type="button" className="ml-icon-btn" onClick={() => setModsModalPack(null)}>
+                <X size={15} />
               </button>
             </div>
 
-            {modsList.length === 0 ? (
-              <div className="dim">В папке mods пока пусто.</div>
+            {mods.length === 0 ? (
+              <div className="dim" style={{ fontSize: '0.86rem' }}>
+                В папке mods пусто.
+              </div>
             ) : (
-              <div className="stack">
-                {modsList.map((m) => (
-                  <div key={m.fileName} className={'mod-row' + (m.enabled ? '' : ' disabled')}>
-                    <div style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      <div className="mono" style={{ fontSize: '0.82rem' }}>
-                        {m.fileName.replace(/\.disabled$/, '')}
-                      </div>
-                      <div className="dim" style={{ fontSize: '0.74rem' }}>
-                        {formatBytes(m.size)}
-                      </div>
-                    </div>
-                    <button
-                      className={'btn sm ' + (m.enabled ? 'diamond' : '')}
-                      onClick={() => void toggleMod(m.fileName)}
-                    >
-                      {m.enabled ? 'Вкл' : 'Выкл'}
-                    </button>
+              <div className="stack" style={{ gap: 6, maxHeight: '52vh', overflowY: 'auto' }}>
+                {mods.map((m) => (
+                  <div key={m.fileName} className={'ml-mod-row' + (m.enabled ? '' : ' off')}>
+                    <span className="ml-mod-name" title={m.fileName}>
+                      {m.fileName}
+                    </span>
+                    <label className="ml-switch">
+                      <input
+                        type="checkbox"
+                        checked={m.enabled}
+                        onChange={() => void toggleMod(m.fileName)}
+                      />
+                      <span className="ml-switch-track" />
+                    </label>
                   </div>
                 ))}
               </div>
             )}
+
+            <div className="row between" style={{ paddingTop: 4 }}>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => void window.maybeland.packOpenFolder(modsModalPack.id)}
+              >
+                <FolderOpen size={13} />
+                <span>Открыть папку</span>
+              </button>
+              <button type="button" className="btn sm" onClick={() => setModsModalPack(null)}>
+                Закрыть
+              </button>
+            </div>
           </div>
         </div>
       )}

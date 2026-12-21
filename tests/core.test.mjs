@@ -233,3 +233,27 @@ test('servers.dat: promotes existing maybe-land.ru to index 0 without duplicates
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+import { resolveInternalNavigationRoute, resolveOfflineNickname } from '../dist-electron/main/auth.js'
+
+test('resolveOfflineNickname: locks to siteUser nickname when logged in', () => {
+  assert.equal(resolveOfflineNickname('OtherPlayer', 'RealUser'), 'RealUser')
+  assert.equal(resolveOfflineNickname('', 'RealUser'), 'RealUser')
+  assert.equal(resolveOfflineNickname('CustomNick', null), 'CustomNick')
+  assert.equal(resolveOfflineNickname('CustomNick', ''), 'CustomNick')
+  assert.equal(resolveOfflineNickname('   ', null), 'Player')
+})
+
+test('resolveInternalNavigationRoute: routes map.maybe-land.ru to /map?target=...', () => {
+  const url = 'https://map.maybe-land.ru/#world:120:80:-45:80:0:0:0:0:perspective'
+  assert.equal(
+    resolveInternalNavigationRoute(url),
+    '/map?target=' + encodeURIComponent(url)
+  )
+  assert.equal(
+    resolveInternalNavigationRoute('https://maybe-land.ru/places/42?tab=info#top'),
+    '/places/42?tab=info#top'
+  )
+  assert.equal(resolveInternalNavigationRoute('https://maybe-land.ru/uploads/test.zip'), null)
+  assert.equal(resolveInternalNavigationRoute('https://example.com/foo'), null)
+})

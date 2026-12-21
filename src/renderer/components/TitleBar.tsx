@@ -37,40 +37,80 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           </span>
         </Link>
 
-        <div className="ml-status-pill ml-no-drag" title={siteOnline ? 'Связь с сайтом есть' : 'Автономный режим'}>
-          <span className={'ml-status-dot ' + (siteOnline && status.online ? 'on' : '')} />
-          {siteOnline ? (
-            <span>
-              <strong>{status.onlineCount}</strong>
-              {status.maxPlayers ? '/' + status.maxPlayers : ''} в игре
-            </span>
-          ) : (
-            <span>Оффлайн-кэш</span>
-          )}
-        </div>
+        <div className="ml-server-chip ml-no-drag">
+          <div
+            className="ml-server-chip-status"
+            title={siteOnline ? 'Сервер онлайн' : 'Автономный режим'}
+          >
+            <span className={'ml-status-dot ' + (siteOnline && status.online ? 'on' : '')} />
+            {siteOnline ? (
+              <span>
+                <strong>{status.onlineCount}</strong>
+                {status.maxPlayers ? '/' + status.maxPlayers : ''}
+              </span>
+            ) : (
+              <span>Оффлайн</span>
+            )}
+          </div>
 
-        <button className="ml-addr-btn ml-no-drag" onClick={copyAddr} title="Копировать адрес сервера">
-          <span>{status.serverAddress || 'maybe-land.ru'}</span>
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-        </button>
+          <button
+            type="button"
+            className={'ml-addr-btn' + (copied ? ' copied' : '')}
+            onClick={copyAddr}
+            title="Копировать адрес сервера"
+          >
+            <span>{copied ? 'Скопировано' : status.serverAddress || 'maybe-land.ru'}</span>
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+        </div>
       </div>
 
       <div className="ml-titlebar-right ml-no-drag">
         <SiteSearch />
-        <button className="ml-win-btn" onClick={onRefresh} title="Обновить данные с сайта">
+        <button
+          type="button"
+          className="ml-tb-icon-btn"
+          onClick={onRefresh}
+          title="Обновить данные"
+          aria-label="Обновить данные"
+        >
           <RefreshCw size={14} />
         </button>
-        <button className="ml-win-btn" onClick={onToggleTheme} title="Сменить тему">
+        <button
+          type="button"
+          className="ml-tb-icon-btn"
+          onClick={onToggleTheme}
+          title="Сменить тему"
+          aria-label="Сменить тему"
+        >
           {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
         </button>
         <div className="ml-win-controls">
-          <button className="ml-win-btn" onClick={() => void window.maybeland.windowMinimize()} title="Свернуть">
+          <button
+            type="button"
+            className="ml-win-btn"
+            onClick={() => void window.maybeland.windowMinimize()}
+            title="Свернуть"
+            aria-label="Свернуть"
+          >
             <Minus size={14} />
           </button>
-          <button className="ml-win-btn" onClick={() => void window.maybeland.windowMaximize()} title="Развернуть">
-            <Maximize2 size={13} />
+          <button
+            type="button"
+            className="ml-win-btn"
+            onClick={() => void window.maybeland.windowMaximize()}
+            title="Развернуть"
+            aria-label="Развернуть"
+          >
+            <Maximize2 size={12} />
           </button>
-          <button className="ml-win-btn close" onClick={() => void window.maybeland.windowClose()} title="Закрыть">
+          <button
+            type="button"
+            className="ml-win-btn close"
+            onClick={() => void window.maybeland.windowClose()}
+            title="Закрыть"
+            aria-label="Закрыть"
+          >
             <X size={14} />
           </button>
         </div>

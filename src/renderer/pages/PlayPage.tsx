@@ -1,5 +1,6 @@
 import React from 'react'
-import { Play, Square, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { FolderOpen, Package, Play, Square, Users } from 'lucide-react'
 import type { LauncherState, ProgressEvent } from '../../shared/types'
 import { SafeHtml } from '../components/SafeHtml'
 
@@ -30,7 +31,6 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 }) => {
   const { settings, manifest, siteUser, status, news, runningPackId } = state
   const mcVersion = manifest?.mcVersion || '26.4'
-  const siteBase = settings.siteUrl.replace(/\/+$/, '')
 
   const packOptions = [
     { id: 'vanilla-26.4', label: 'Ванилла ' + mcVersion },
@@ -47,22 +47,28 @@ export const PlayPage: React.FC<PlayPageProps> = ({
   const isRunning = runningPackId !== null
 
   return (
-    <div className="stack">
-      <section className="panel">
-        <div className="row between" style={{ gap: 14 }}>
-          <div className="stack" style={{ flex: 1, minWidth: 260 }}>
-            <div className="row">
-              <span className="badge info">MC {mcVersion}</span>
-              <span className="badge">{settings.authMode === 'online' ? 'Онлайн (Microsoft)' : 'Оффлайн'}</span>
-              <span className="badge ok">Сервер: {status.serverAddress}</span>
+    <div className="ml-play-page">
+      <section className="ml-launch-hero">
+        <div className="ml-launch-top">
+          <div className="ml-launch-meta">
+            <div className="ml-chip-row">
+              <span className="ml-chip accent">MC {mcVersion}</span>
+              <span className="ml-chip">
+                {settings.authMode === 'online' ? 'Microsoft' : 'Оффлайн'}
+              </span>
+              <span className={'ml-chip' + (status.online ? ' live' : '')}>
+                {status.serverAddress || 'maybe-land.ru'}
+                {status.online ? ' · ' + status.onlineCount + (status.maxPlayers ? '/' + status.maxPlayers : '') : ''}
+              </span>
             </div>
-            <div className="row">
+
+            <div className="ml-pack-bar">
               <select
-                className="select"
-                style={{ maxWidth: 340 }}
+                className="ml-pack-select"
                 value={settings.selectedPackId}
                 onChange={(e) => onSelectPack(e.target.value)}
                 disabled={isRunning || isBusy}
+                aria-label="Выбор сборки"
               >
                 {packOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -70,40 +76,56 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                   </option>
                 ))}
               </select>
-              <button className="btn sm" onClick={onOpenPacks}>
-                Все сборки
+              <button
+                type="button"
+                className="btn sm"
+                onClick={onOpenPacks}
+                title="Управление сборками"
+              >
+                <Package size={14} />
+                <span>Сборки</span>
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => void window.maybeland.packOpenFolder(settings.selectedPackId)}
+                title="Открыть папку выбранной сборки"
+              >
+                <FolderOpen size={14} />
+                <span>Папка</span>
               </button>
             </div>
           </div>
 
           <div>
             {isRunning ? (
-              <button className="btn danger lg" onClick={onKill}>
-                <Square size={16} />
+              <button type="button" className="ml-launch-cta stop" onClick={onKill}>
+                <Square size={15} fill="currentColor" />
                 <span>Остановить</span>
               </button>
             ) : (
               <button
-                className="btn go lg"
+                type="button"
+                className="ml-launch-cta"
                 disabled={isBusy}
                 onClick={() => onLaunch(settings.selectedPackId)}
               >
-                <Play size={17} />
-                <span>{isBusy ? 'Подготовка...' : 'Играть'}</span>
+                <Play size={16} fill="currentColor" />
+                <span>{isBusy ? 'Подготовка…' : 'Играть'}</span>
               </button>
             )}
           </div>
         </div>
 
         {progress && progress.stage !== 'idle' && (
-          <div className="progress-wrap" style={{ marginTop: 12 }}>
-            <div className="row between" style={{ fontSize: '0.82rem' }}>
+          <div className="ml-progress-block">
+            <div className="row between" style={{ fontSize: '0.8rem' }}>
               <span>{progress.message}</span>
               {typeof progress.percent === 'number' && <span className="mono">{progress.percent}%</span>}
             </div>
-            <div className="progress-track">
+            <div className="ml-progress-track">
               <div
-                className={'progress-fill' + (progress.stage === 'error' ? ' error' : '')}
+                className={'ml-progress-fill' + (progress.stage === 'error' ? ' error' : '')}
                 style={{ width: (progress.percent ?? 100) + '%' }}
               />
             </div>
@@ -111,114 +133,129 @@ export const PlayPage: React.FC<PlayPageProps> = ({
         )}
       </section>
 
-      <div className="grid-2">
-        <section className="panel">
-          <div className="panel-title">
-            <span>Профиль</span>
-            {siteUser?.role && <span className="badge">{siteUser.role}</span>}
+      <div className="ml-play-grid">
+        <section>
+          <div className="ml-section-head">
+            <h2 className="ml-section-title">Новости</h2>
+            <Link to="/news" className="btn sm">
+              Все новости
+            </Link>
           </div>
 
-          {siteUser ? (
-            <div className="stack">
-              <div className="account-row">
-                <img
-                  className="head-avatar lg"
-                  src={siteBase + '/heads/' + encodeURIComponent(siteUser.nickname) + '.png'}
-                  alt={siteUser.nickname}
-                />
-                <div className="stack" style={{ gap: 4 }}>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>{siteUser.nickname}</div>
-                  <div className="row">
-                    {siteUser.clan?.name && <span className="badge warn">{siteUser.clan.name}</span>}
-                    {siteUser.stats?.online && <span className="badge ok">На сервере</span>}
+          {news.length > 0 ? (
+            <div className="ml-news-feed">
+              {news.slice(0, 6).map((item) => (
+                <article key={item.id} className="ml-news-entry">
+                  <div className="ml-news-entry-head">
+                    <h3 className="ml-news-entry-title">{item.title}</h3>
+                    <span className="ml-news-entry-date">{new Date(item.createdAt > 1e12 ? item.createdAt : item.createdAt * 1000).toLocaleDateString('ru-RU')}</span>
                   </div>
-                </div>
-              </div>
-
-              <div className="grid-3">
-                <div className="stat-box">
-                  <div className="stat-val">{formatHours(siteUser.stats?.totalPlayTimeSeconds)}</div>
-                  <div className="stat-lbl">В игре</div>
-                </div>
-                <div className="stat-box">
-                  <div className="stat-val">
-                    {(siteUser.stats?.blocksBroken ?? 0).toLocaleString('ru-RU')}
+                  <div className="ml-news-entry-body">
+                    <SafeHtml html={item.body} />
                   </div>
-                  <div className="stat-lbl">Блоков</div>
-                </div>
-                <div className="stat-box">
-                  <div className="stat-val">{siteUser.stats?.joinCount ?? 0}</div>
-                  <div className="stat-lbl">Входов</div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="stack">
-              <div className="dim">Аккаунт сайта не привязан.</div>
-              <div>
-                <button className="btn diamond sm" onClick={onOpenSiteLogin}>
-                  Войти в MaybeLand
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section className="panel">
-          <div className="panel-title">
-            <span className="row">
-              <Users size={15} />
-              <span>Игроки онлайн</span>
-            </span>
-            <span className="mono dim">{status.onlineCount}</span>
-          </div>
-
-          {status.onlinePlayers.length > 0 ? (
-            <div className="stack" style={{ maxHeight: 160, overflowY: 'auto' }}>
-              {status.onlinePlayers.map((p) => (
-                <div key={p.nickname} className="row between">
-                  <div className="row">
-                    <img
-                      className="head-avatar"
-                      style={{ width: 22, height: 22 }}
-                      src={siteBase + '/heads/' + encodeURIComponent(p.nickname) + '.png'}
-                      alt={p.nickname}
-                    />
-                    <span>{p.nickname}</span>
-                  </div>
-                  {typeof p.ping === 'number' && <span className="mono dim">{p.ping} мс</span>}
-                </div>
+                </article>
               ))}
             </div>
           ) : (
-            <div className="dim">Сейчас на сервере никого нет.</div>
+            <div className="dim" style={{ fontSize: '0.86rem' }}>
+              Новостей пока нет.
+            </div>
           )}
         </section>
-      </div>
 
-      <section className="panel">
-        <div className="panel-title">
-          <span>Новости</span>
-          <span className="mono dim">{news.length}</span>
-        </div>
-        {news.length > 0 ? (
-          <div className="stack">
-            {news.slice(0, 6).map((item) => (
-              <article key={item.id} className="news-item">
-                <div className="row between">
-                  <div className="news-title">{item.title}</div>
-                  <div className="news-meta">
-                    {item.author} · {new Date(item.createdAt).toLocaleDateString('ru-RU')}
+        <aside className="ml-rail">
+          <section className="ml-rail-box">
+            <div className="row between">
+              <span className="ml-section-title">Профиль</span>
+              {siteUser?.role && <span className="badge">{siteUser.role}</span>}
+            </div>
+
+            {siteUser ? (
+              <>
+                <div className="ml-account-row">
+                  <img
+                    className="ml-head-avatar"
+                    style={{ width: 38, height: 38 }}
+                    src={'/heads/' + encodeURIComponent(siteUser.nickname) + '.png'}
+                    alt={siteUser.nickname}
+                  />
+                  <div className="ml-account-meta">
+                    <div className="ml-account-name" style={{ fontSize: '0.96rem' }}>
+                      {siteUser.nickname}
+                    </div>
+                    <div className="ml-account-sub">
+                      {siteUser.clan?.name || (siteUser.stats?.online ? 'На сервере' : 'MaybeLand')}
+                    </div>
                   </div>
                 </div>
-                <SafeHtml html={item.body} className="pack-desc" />
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="dim">Новостей пока нет.</div>
-        )}
-      </section>
+
+                <div className="ml-stats-strip">
+                  <div className="ml-stat-cell">
+                    <div className="ml-stat-val">{formatHours(siteUser.stats?.totalPlayTimeSeconds)}</div>
+                    <div className="ml-stat-lbl">В игре</div>
+                  </div>
+                  <div className="ml-stat-cell">
+                    <div className="ml-stat-val">
+                      {(siteUser.stats?.blocksBroken ?? 0).toLocaleString('ru-RU')}
+                    </div>
+                    <div className="ml-stat-lbl">Блоков</div>
+                  </div>
+                  <div className="ml-stat-cell">
+                    <div className="ml-stat-val">{siteUser.stats?.joinCount ?? 0}</div>
+                    <div className="ml-stat-lbl">Входов</div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="stack" style={{ gap: 10 }}>
+                <div className="dim" style={{ fontSize: '0.84rem' }}>
+                  Аккаунт не привязан.
+                </div>
+                <button type="button" className="btn go sm" onClick={onOpenSiteLogin}>
+                  Войти в MaybeLand
+                </button>
+              </div>
+            )}
+          </section>
+
+          <section className="ml-rail-box">
+            <div className="row between">
+              <span className="ml-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Users size={14} />
+                <span>Онлайн</span>
+              </span>
+              <span className="mono dim" style={{ fontSize: '0.8rem' }}>
+                {status.onlineCount}
+              </span>
+            </div>
+
+            {status.onlinePlayers.length > 0 ? (
+              <div className="ml-online-list">
+                {status.onlinePlayers.map((p) => (
+                  <Link
+                    key={p.nickname}
+                    to={'/players/' + encodeURIComponent(p.nickname)}
+                    className="ml-online-player"
+                  >
+                    <span className="row" style={{ gap: 8 }}>
+                      <img
+                        src={'/heads/' + encodeURIComponent(p.nickname) + '.png'}
+                        alt={p.nickname}
+                      />
+                      <span>{p.nickname}</span>
+                    </span>
+                    {p.dimensionId && <span className="mono dim" style={{ fontSize: '0.7rem' }}>{p.dimensionId.replace('minecraft:', '')}</span>}
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="dim" style={{ fontSize: '0.84rem' }}>
+                {status.online ? 'Сейчас никого нет.' : 'Сервер недоступен.'}
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
     </div>
   )
 }

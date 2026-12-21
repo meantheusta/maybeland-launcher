@@ -14,6 +14,8 @@ import {
   createOfflineProfile,
   pollMicrosoftDeviceCode,
   refreshMicrosoftAccount,
+  resolveInternalNavigationRoute,
+  resolveOfflineNickname,
   startMicrosoftDeviceCode,
 } from './auth'
 import { ensureJava, findBestJava, type DetectedJava } from './java'
@@ -386,13 +388,11 @@ function createWindow(): void {
   }
 
   const handleLinkNavigation = (url: string): boolean => {
-    try {
-      const u = new URL(url)
-      if ((u.hostname === 'maybe-land.ru' || u.hostname === 'www.maybe-land.ru') && !u.pathname.startsWith('/uploads/') && !u.pathname.startsWith('/api/')) {
-        sendToRenderer('launcher:navigate', u.pathname + u.search + u.hash)
-        return true
-      }
-    } catch {}
+    const internal = resolveInternalNavigationRoute(url)
+    if (internal) {
+      sendToRenderer('launcher:navigate', internal)
+      return true
+    }
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return false
   }
@@ -629,7 +629,7 @@ function registerIpc(): void {
           userType: 'mojang',
         }
       } else {
-        const nick = settings.offlineNickname.trim() || cache.siteUser?.nickname || 'Player'
+        const nick = resolveOfflineNickname(settings.offlineNickname, cache.siteUser?.nickname)
         const off = createOfflineProfile(nick)
         profile = { ...off, userType: 'legacy' }
       }
