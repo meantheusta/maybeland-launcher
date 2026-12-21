@@ -1,38 +1,26 @@
 import React from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BookOpen,
-  Box,
-  Compass,
-  Disc3,
   Globe,
-  Headphones,
   HeadphoneOff,
-  Image as ImageIcon,
-  Inbox as InboxIcon,
+  Headphones,
   KeyRound,
-  Layers,
-  LifeBuoy,
   Lock,
   LogOut,
-  Map as MapIcon,
-  MapPin,
   MessageCircle,
   MessageSquare,
   Mic,
   MicOff,
-  Newspaper,
   Package,
   PhoneOff,
   Play,
   Settings,
   Shield,
-  ShoppingBag,
   Square,
   Terminal,
   User,
+  UserCheck,
   Users,
-  Vote,
 } from 'lucide-react'
 import type { AuthMode, LauncherState, ProgressEvent, UpdateState } from '../../shared/types'
 import { leaveVoice, setDeaf, setMuted, useVoiceSession } from '../../site/chat/voiceClient'
@@ -72,6 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onInstallUpdate,
 }) => {
   const navigate = useNavigate()
+  const location = useLocation()
   const session = useSession()
   const voice = useVoiceSession()
   const { settings, msAccount, manifest, installed, runningPackId } = state
@@ -106,12 +95,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
     progress.stage !== 'error' &&
     progress.stage !== 'running'
 
-  const msgBadge = (unread.messages || 0) + (unread.friends || 0)
+  const dmBadge = unread.messages || 0
+  const friendsBadge = unread.friends || 0
   const clanBadge = (unread.clans || 0) + (unread.clanInvites || 0)
-  const ticketBadge = (unread.ownTickets || 0) + (unread.tickets || 0)
+
+  const onFriendsRoute = location.pathname.startsWith('/messages/friends')
+  const onMessagesRoute =
+    (location.pathname.startsWith('/messages') && !onFriendsRoute) ||
+    location.pathname === '/chat'
 
   const navCls = ({ isActive }: { isActive: boolean }) =>
     'ml-nav-item' + (isActive ? ' active' : '')
+
+  const utilCls = ({ isActive }: { isActive: boolean }) =>
+    'ml-util-btn' + (isActive ? ' active' : '')
 
   return (
     <aside className="ml-sidebar">
@@ -149,15 +146,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="ml-play-dock-pack">{selectedPackTitle}</span>
             </button>
           )}
-          <button
-            type="button"
-            className="ml-play-dock-con"
-            onClick={() => navigate('/console')}
-            title="Консоль игры"
-            aria-label="Консоль игры"
-          >
-            <Terminal size={14} />
-          </button>
         </div>
 
         {progress && progress.stage !== 'idle' && progress.stage !== 'running' && (
@@ -176,122 +164,86 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      <nav className="ml-nav-scroll" aria-label="Разделы лаунчера и сайта">
+      <nav className="ml-nav-scroll" aria-label="Навигация">
         <div className="ml-nav-group">
-          <div className="ml-nav-label">Лаунчер</div>
           <NavLink to="/play" className={navCls}>
             <Play size={15} />
-            <span>Обзор</span>
-          </NavLink>
-          <NavLink to="/packs" className={navCls}>
-            <Package size={15} />
-            <span>Сборки</span>
-          </NavLink>
-          <NavLink to="/console" className={navCls}>
-            <Terminal size={15} />
-            <span>Консоль</span>
-          </NavLink>
-          <NavLink to="/settings" className={navCls}>
-            <Settings size={15} />
-            <span>Настройки</span>
+            <span>Играть</span>
           </NavLink>
         </div>
 
+        <div className="ml-nav-divider" aria-hidden="true" />
+
         <div className="ml-nav-group">
-          <div className="ml-nav-label">Сообщество</div>
-          <NavLink to="/messages" className={navCls}>
+          <NavLink
+            to="/messages"
+            className={() => 'ml-nav-item' + (onMessagesRoute ? ' active' : '')}
+          >
             <MessageCircle size={15} />
-            <span>Сообщения и Войс</span>
-            {msgBadge > 0 && <span className="ml-nav-badge">{msgBadge}</span>}
+            <span>Сообщения</span>
+            {dmBadge > 0 && <span className="ml-nav-badge">{dmBadge}</span>}
           </NavLink>
-          <NavLink to="/map" className={navCls}>
-            <Globe size={15} />
-            <span>Карта мира</span>
-          </NavLink>
+
+          {siteUser?.approved && (
+            <NavLink
+              to="/messages/friends"
+              className={() => 'ml-nav-item' + (onFriendsRoute ? ' active' : '')}
+            >
+              <UserCheck size={15} />
+              <span>Друзья</span>
+              {friendsBadge > 0 && <span className="ml-nav-badge">{friendsBadge}</span>}
+            </NavLink>
+          )}
+
           <NavLink to="/clans" className={navCls}>
             <Shield size={15} />
-            <span>Кланы</span>
+            <span>{siteUser?.clan ? 'Клан' : 'Кланы'}</span>
             {clanBadge > 0 && <span className="ml-nav-badge">{clanBadge}</span>}
           </NavLink>
-          <NavLink to="/forum" className={navCls}>
-            <MessageSquare size={15} />
-            <span>Форум</span>
-          </NavLink>
-          <NavLink to="/market" className={navCls}>
-            <ShoppingBag size={15} />
-            <span>Рынок</span>
-          </NavLink>
-          <NavLink to="/places" className={navCls}>
-            <MapPin size={15} />
-            <span>Места</span>
-          </NavLink>
+
           <NavLink to="/players" className={navCls}>
             <Users size={15} />
             <span>Игроки</span>
           </NavLink>
-          <NavLink to="/news" className={navCls}>
-            <Newspaper size={15} />
-            <span>Новости</span>
-          </NavLink>
-          <NavLink to="/votes" className={navCls}>
-            <Vote size={15} />
-            <span>Совет</span>
-          </NavLink>
-          {siteUser?.approved && (
-            <NavLink to="/tickets" className={navCls}>
-              <LifeBuoy size={15} />
-              <span>Тикеты</span>
-              {ticketBadge > 0 && <span className="ml-nav-badge">{ticketBadge}</span>}
-            </NavLink>
-          )}
-          {siteUser && (
-            <NavLink to="/inbox" className={navCls}>
-              <InboxIcon size={15} />
-              <span>Уведомления</span>
-            </NavLink>
-          )}
-        </div>
 
-        <div className="ml-nav-group">
-          <div className="ml-nav-label">Мастерская</div>
-          <NavLink to="/models" className={navCls}>
-            <Box size={15} />
-            <span>Модели</span>
+          <NavLink to="/forum" className={navCls}>
+            <MessageSquare size={15} />
+            <span>Форум</span>
           </NavLink>
-          <NavLink to="/stands" className={navCls}>
-            <Layers size={15} />
-            <span>Стойки</span>
-          </NavLink>
-          <NavLink to="/maps" className={navCls}>
-            <MapIcon size={15} />
-            <span>Карты</span>
-          </NavLink>
-          <NavLink to="/sounds" className={navCls}>
-            <Disc3 size={15} />
-            <span>Пластинки</span>
-          </NavLink>
-          <NavLink to="/regions" className={navCls}>
-            <Compass size={15} />
-            <span>Регионы</span>
-          </NavLink>
-        </div>
 
-        <div className="ml-nav-group">
-          <div className="ml-nav-label">Сервер</div>
-          <NavLink to="/about" end className={navCls}>
-            <BookOpen size={15} />
-            <span>О сервере</span>
-          </NavLink>
-          <NavLink to="/about/gallery" className={navCls}>
-            <ImageIcon size={15} />
-            <span>Альбом</span>
-          </NavLink>
-          <NavLink to="/core" className={navCls}>
-            <Terminal size={15} />
-            <span>Ядро</span>
+          <NavLink to="/map" className={navCls}>
+            <Globe size={15} />
+            <span>Карта</span>
           </NavLink>
         </div>
       </nav>
+
+      <div className="ml-util-bar" role="navigation" aria-label="Инструменты лаунчера">
+        <NavLink to="/packs" className={utilCls} title="Сборки и моды">
+          <Package size={15} />
+          <span>Сборки</span>
+        </NavLink>
+        <NavLink to="/console" className={utilCls} title="Консоль игры">
+          <span className="ml-util-icon-wrap">
+            <Terminal size={15} />
+            {state.lastCrash && !isRunning ? (
+              <span className="ml-util-dot err" aria-hidden="true" />
+            ) : isRunning ? (
+              <span className="ml-util-dot ok" aria-hidden="true" />
+            ) : null}
+          </span>
+          <span>Консоль</span>
+        </NavLink>
+        <NavLink to="/settings" className={utilCls} title="Настройки лаунчера">
+          <span className="ml-util-icon-wrap">
+            <Settings size={15} />
+            {updateState?.status === 'downloaded' && (
+              <span className="ml-util-dot ok" aria-hidden="true" />
+            )}
+          </span>
+          <span>Настройки</span>
+        </NavLink>
+      </div>
 
       <div className="ml-sidebar-foot">
         {voice.active && (

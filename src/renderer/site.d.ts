@@ -22,8 +22,8 @@ declare module '../site/*' {
   export const MapsPage: any
   export const MarketEditPage: any
   export const MarketItemPage: any
-  export const MarketMinePage: any
   export const MarketPage: any
+  export const MarketMinePage: any
   export const MessagesPage: any
   export const ModelsPage: any
   export const ModsPage: any
@@ -60,8 +60,10 @@ declare module '../site/*' {
 declare module '../../site/*' {
   const value: any
   export default value
+  export const api: any
   export const SiteSearch: any
   export const useSession: any
+  export const onLive: any
   export const useVoiceSession: any
   export const setMuted: any
   export const setDeaf: any

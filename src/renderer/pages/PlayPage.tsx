@@ -1,21 +1,26 @@
-import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import React, { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   Check,
   Copy,
   Download,
   FolderOpen,
+  Globe,
+  MessageCircle,
   Package,
   Play,
   RefreshCw,
+  Shield,
   Square,
   Terminal,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react'
 import type { LauncherState, LaunchStage, ProgressEvent } from '../../shared/types'
-import { SafeHtml } from '../components/SafeHtml'
+import { api } from '../../site/lib/api'
+import { onLive, useSession } from '../../site/lib/state'
 
 interface PlayPageProps {
   state: LauncherState
@@ -32,10 +37,26 @@ interface PlayPageProps {
   onDismissCrash: () => void
 }
 
-function formatHours(sec?: number): string {
-  if (!sec || sec <= 0) return '0 ч'
-  const hours = sec / 3600
-  return hours >= 1 ? hours.toFixed(1) + ' ч' : Math.round(sec / 60) + ' мин'
+interface FriendItem {
+  nickname: string
+  game?: boolean
+  site?: boolean
+}
+
+interface ConversationItem {
+  key: string
+  kind?: 'dm' | 'group'
+  id?: string
+  title?: string
+  with?: string
+  game?: boolean
+  site?: boolean
+  last?: string
+  lastAt?: number
+  lastFrom?: string
+  lastFromMe?: boolean
+  unread?: number
+  muted?: boolean
 }
 
 function formatBytes(bytes?: number): string {
@@ -50,6 +71,10 @@ function formatElapsed(sec: number): string {
   const s = sec % 60
   const pad = (n: number) => String(n).padStart(2, '0')
   return h > 0 ? pad(h) + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s)
+}
+
+function headUrl(nick: string): string {
+  return '/heads/' + encodeURIComponent(nick || 'Steve') + '.png'
 }
 
 const PIPELINE_STEPS: { id: string; label: string; stages: LaunchStage[] }[] = [
@@ -77,10 +102,21 @@ export const PlayPage: React.FC<PlayPageProps> = ({
   onCopyDiagnostics,
   onDismissCrash,
 }) => {
-  const { settings, manifest, installed, siteUser, status, news, runningPackId, lastCrash } = state
+  const navigate = useNavigate()
+  const session = useSession()
+  const { settings, manifest, installed, status, news, runningPackId, lastCrash } = state
+  const siteUser = session.user || state.siteUser
+  const isApproved = Boolean(siteUser?.approved)
+  const unread = session.unread || {}
+
   const mcVersion = manifest?.mcVersion || '26.4'
   const [diagCopied, setDiagCopied] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
+
+  const [friends, setFriends] = useState<FriendItem[]>([])
+  const [incomingCount, setIncomingCount] = useState(0)
+  const [conversations, setConversations] = useState<ConversationItem[]>([])
+  const [socialLoaded, setSocialLoaded] = useState(false)
 
   const isRunning = runningPackId !== null
 
@@ -94,6 +130,62 @@ export const PlayPage: React.FC<PlayPageProps> = ({
     const timer = window.setInterval(update, 1000)
     return () => window.clearInterval(timer)
   }, [isRunning, runningStartedAt])
+
+  const loadSocial = useCallback(async () => {
+    if (!isApproved) {
+      setFriends([])
+      setIncomingCount(0)
+      setConversations([])
+      setSocialLoaded(false)
+      return
+    }
+    try {
+      const [frRes, inRes] = await Promise.all([
+        api.get('/friends').catch(() => null),
+        api.get('/inbox').catch(() => null),
+      ])
+      if (frRes) {
+        const list: FriendItem[] = Array.isArray(frRes.friends) ? frRes.friends : []
+        setFriends(list)
+        setIncomingCount(Array.isArray(frRes.incoming) ? frRes.incoming.length : 0)
+      }
+      if (inRes) {
+        const convs: ConversationItem[] = Array.isArray(inRes.conversations) ? inRes.conversations : []
+        setConversations(convs)
+      }
+      setSocialLoaded(true)
+    } catch {
+      setSocialLoaded(true)
+    }
+  }, [isApproved])
+
+  useEffect(() => {
+    void loadSocial()
+  }, [loadSocial])
+
+  useEffect(() => {
+    if (!isApproved) return
+    let timer = 0
+    const refreshLater = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => void loadSocial(), 350)
+    }
+    const off = onLive((event: string) => {
+      if (
+        event === 'friends' ||
+        event === 'presence' ||
+        event === 'status' ||
+        event === 'dm' ||
+        event === 'group-message'
+      ) {
+        refreshLater()
+      }
+    })
+    return () => {
+      window.clearTimeout(timer)
+      off()
+    }
+  }, [isApproved, loadSocial])
 
   const packOptions = [
     { id: 'vanilla-26.4', label: 'Ванилла ' + mcVersion, builtin: true },
@@ -152,25 +244,34 @@ export const PlayPage: React.FC<PlayPageProps> = ({
     ? 'Установить и играть'
     : 'Играть'
 
+  const onlineFriends = friends
+    .filter((f) => f.game || f.site)
+    .sort((a, b) => Number(Boolean(b.game)) - Number(Boolean(a.game)))
+
+  const recentConvs = [...conversations]
+    .sort((a, b) => {
+      const ua = a.unread && !a.muted ? 1 : 0
+      const ub = b.unread && !b.muted ? 1 : 0
+      if (ua !== ub) return ub - ua
+      return (b.lastAt || 0) - (a.lastAt || 0)
+    })
+    .slice(0, 4)
+
+  const meLower = (siteUser?.nickname || '').toLowerCase()
+
   return (
     <div className="ml-play-page">
       <section className={'ml-launch-hero' + (isRunning ? ' running' : '')}>
         <div className="ml-launch-top">
           <div className="ml-launch-meta">
             <div className="ml-chip-row">
-              <span className="ml-chip accent">MC {mcVersion}</span>
-              <span className="ml-chip">
-                {settings.authMode === 'online' ? 'Microsoft' : 'Оффлайн'}
-              </span>
               <span className={'ml-chip' + (status.online ? ' live' : '')}>
-                {status.serverAddress || 'maybe-land.ru'}
+                <span className={'ml-status-dot' + (status.online ? ' on' : '')} />
                 {status.online
-                  ? ' · ' + status.onlineCount + (status.maxPlayers ? '/' + status.maxPlayers : '')
-                  : ' · недоступен'}
+                  ? status.onlineCount + (status.maxPlayers ? '/' + status.maxPlayers : '') + ' онлайн'
+                  : 'Сервер недоступен'}
               </span>
-              {typeof status.tps === 'number' && status.online && (
-                <span className="ml-chip">{status.tps.toFixed(1)} TPS</span>
-              )}
+              <span className="ml-chip accent">MC {mcVersion}</span>
               {needsUpdate && <span className="badge warn">Доступно обновление</span>}
               {isRunning && (
                 <span className="ml-chip live">В игре · {formatElapsed(elapsedSec)}</span>
@@ -183,8 +284,8 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                   className="ml-pack-thumb"
                   src={selectedSitePack.image}
                   alt={selectedSitePack.title}
-                  width={38}
-                  height={38}
+                  width={36}
+                  height={36}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none'
                   }}
@@ -207,7 +308,7 @@ export const PlayPage: React.FC<PlayPageProps> = ({
                 type="button"
                 className="btn sm"
                 onClick={onOpenPacks}
-                title="Управление сборками и модами"
+                title="Сборки и моды"
               >
                 <Package size={14} />
                 <span>Сборки</span>
@@ -220,15 +321,6 @@ export const PlayPage: React.FC<PlayPageProps> = ({
               >
                 <FolderOpen size={14} />
                 <span>Папка</span>
-              </button>
-              <button
-                type="button"
-                className="btn sm"
-                onClick={onOpenConsole}
-                title="Открыть консоль и логи"
-              >
-                <Terminal size={14} />
-                <span>Логи</span>
               </button>
             </div>
           </div>
@@ -349,106 +441,241 @@ export const PlayPage: React.FC<PlayPageProps> = ({
       </section>
 
       <div className="ml-play-grid">
-        <section>
-          <div className="ml-section-head">
-            <h2 className="ml-section-title">Новости</h2>
-            <Link to="/news" className="btn sm">
-              Все новости
-            </Link>
-          </div>
+        <div className="ml-social-stack">
+          {isApproved ? (
+            <>
+              <section className="ml-social-card">
+                <div className="ml-card-head">
+                  <span className="ml-section-title ml-title-ic">
+                    <UserCheck size={15} />
+                    <span>Друзья онлайн</span>
+                  </span>
+                  <div className="row" style={{ gap: 6 }}>
+                    {incomingCount > 0 && (
+                      <Link to="/messages/friends?tab=incoming" className="btn go sm">
+                        Заявки ({incomingCount})
+                      </Link>
+                    )}
+                    <Link to="/messages/friends" className="btn sm">
+                      Все друзья
+                    </Link>
+                  </div>
+                </div>
 
-          {news.length > 0 ? (
-            <div className="ml-news-feed">
-              {news.slice(0, 6).map((item) => (
-                <article key={item.id} className="ml-news-entry">
-                  <div className="ml-news-entry-head">
-                    <h3 className="ml-news-entry-title">{item.title}</h3>
+                {onlineFriends.length > 0 ? (
+                  <div className="ml-social-list">
+                    {onlineFriends.slice(0, 6).map((f) => (
+                      <div key={f.nickname} className="ml-social-row">
+                        <Link
+                          to={'/players/' + encodeURIComponent(f.nickname)}
+                          className="ml-social-person"
+                        >
+                          <span className="ml-avatar-wrap">
+                            <img
+                              className="ml-head-avatar"
+                              src={headUrl(f.nickname)}
+                              alt={f.nickname}
+                              width={28}
+                              height={28}
+                            />
+                            <span className={'ml-presence-dot' + (f.game ? ' game' : ' site')} />
+                          </span>
+                          <span className="ml-social-meta">
+                            <span className="ml-social-name">{f.nickname}</span>
+                            <span className="ml-social-sub">
+                              {f.game ? 'В игре' : 'На сайте'}
+                            </span>
+                          </span>
+                        </Link>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => navigate('/messages/' + encodeURIComponent(f.nickname))}
+                        >
+                          <MessageCircle size={13} />
+                          <span>Написать</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="ml-social-empty">
+                    <span>
+                      {socialLoaded
+                        ? friends.length > 0
+                          ? 'Из друзей сейчас никто не в сети.'
+                          : 'Добавь друзей — здесь сразу будет видно, кто в игре.'
+                        : 'Загрузка…'}
+                    </span>
+                    <Link to="/players" className="btn sm">
+                      Игроки
+                    </Link>
+                  </div>
+                )}
+
+                {siteUser?.clan && (
+                  <div className="ml-clan-strip">
+                    <span className="ml-clan-label">
+                      <Shield size={14} />
+                      <strong>{siteUser.clan.name}</strong>
+                    </span>
+                    <div className="row" style={{ gap: 6 }}>
+                      <Link to="/messages/clan" className="btn sm">
+                        Чат клана
+                      </Link>
+                      <Link
+                        to={'/clans/' + encodeURIComponent(siteUser.clan.id)}
+                        className="btn sm"
+                      >
+                        Клан
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <section className="ml-social-card">
+                <div className="ml-card-head">
+                  <span className="ml-section-title ml-title-ic">
+                    <MessageCircle size={15} />
+                    <span>Сообщения</span>
+                    {(unread.messages || 0) > 0 && (
+                      <span className="ml-nav-badge">{unread.messages}</span>
+                    )}
+                  </span>
+                  <Link to="/messages" className="btn sm">
+                    Открыть чат
+                  </Link>
+                </div>
+
+                {recentConvs.length > 0 ? (
+                  <div className="ml-social-list">
+                    {recentConvs.map((c) => {
+                      const isGroup = c.kind === 'group'
+                      const to = isGroup
+                        ? '/messages/c/' + encodeURIComponent(c.id || '')
+                        : '/messages/' + encodeURIComponent(c.with || '')
+                      const title = isGroup ? c.title || 'Группа' : c.with || 'Диалог'
+                      const mine = isGroup
+                        ? Boolean(c.lastFrom && c.lastFrom.toLowerCase() === meLower)
+                        : Boolean(c.lastFromMe)
+                      const preview = c.last
+                        ? (mine ? 'Вы: ' : isGroup && c.lastFrom ? c.lastFrom + ': ' : '') +
+                          String(c.last).replace(/\s+/g, ' ')
+                        : ''
+
+                      return (
+                        <Link
+                          key={c.key}
+                          to={to}
+                          className={'ml-msg-row' + (c.unread && !c.muted ? ' unread' : '')}
+                        >
+                          {!isGroup && (
+                            <span className="ml-avatar-wrap">
+                              <img
+                                className="ml-head-avatar"
+                                src={headUrl(c.with || '')}
+                                alt={title}
+                                width={28}
+                                height={28}
+                              />
+                              {(c.game || c.site) && (
+                                <span className={'ml-presence-dot' + (c.game ? ' game' : ' site')} />
+                              )}
+                            </span>
+                          )}
+                          <span className="ml-social-meta">
+                            <span className="ml-social-name">{title}</span>
+                            {preview && <span className="ml-social-sub">{preview}</span>}
+                          </span>
+                          {c.unread ? (
+                            <span className="ml-nav-badge">{c.unread}</span>
+                          ) : null}
+                        </Link>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="ml-social-empty">
+                    <span>{socialLoaded ? 'Диалогов пока нет.' : 'Загрузка…'}</span>
+                    <Link to="/messages" className="btn sm">
+                      Написать
+                    </Link>
+                  </div>
+                )}
+              </section>
+            </>
+          ) : siteUser ? (
+            <section className="ml-social-card">
+              <div className="ml-card-head">
+                <span className="ml-section-title">Заявка на рассмотрении</span>
+                <Link to="/apply" className="btn go sm">
+                  Статус заявки
+                </Link>
+              </div>
+              <div className="ml-social-empty">
+                <span>После одобрения здесь появятся друзья онлайн, личные сообщения и чат клана.</span>
+                <Link to="/chat" className="btn sm">
+                  Чат
+                </Link>
+              </div>
+            </section>
+          ) : (
+            <section className="ml-social-card">
+              <div className="ml-card-head">
+                <span className="ml-section-title ml-title-ic">
+                  <MessageCircle size={15} />
+                  <span>Друзья, сообщения и клан</span>
+                </span>
+              </div>
+              <div className="ml-social-empty">
+                <span>Войди в аккаунт MaybeLand, чтобы видеть друзей онлайн и общаться прямо из лаунчера.</span>
+                <div className="row" style={{ gap: 6, flexShrink: 0 }}>
+                  <button type="button" className="btn go sm" onClick={onOpenSiteLogin}>
+                    Войти
+                  </button>
+                  <Link to="/apply" className="btn sm">
+                    Заявка
+                  </Link>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {news.length > 0 && (
+            <section className="ml-social-card">
+              <div className="ml-card-head">
+                <span className="ml-section-title">Новости</span>
+                <Link to="/news" className="btn sm">
+                  Все новости
+                </Link>
+              </div>
+              <div className="ml-news-compact">
+                {news.slice(0, 3).map((item) => (
+                  <Link
+                    key={item.id}
+                    to={'/news/' + encodeURIComponent(item.id)}
+                    className="ml-news-compact-row"
+                  >
+                    <span className="ml-news-compact-title">{item.title}</span>
                     <span className="ml-news-entry-date">
                       {new Date(
                         item.createdAt > 1e12 ? item.createdAt : item.createdAt * 1000
                       ).toLocaleDateString('ru-RU')}
                     </span>
-                  </div>
-                  <div className="ml-news-entry-body">
-                    <SafeHtml html={item.body} />
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="dim" style={{ fontSize: '0.86rem' }}>
-              {state.siteOnline ? 'Новостей пока нет.' : 'Нет связи с сайтом — новости недоступны.'}
-            </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
           )}
-        </section>
+        </div>
 
         <aside className="ml-rail">
           <section className="ml-rail-box">
             <div className="row between">
-              <span className="ml-section-title">Профиль</span>
-              {siteUser?.role && <span className="badge">{siteUser.role}</span>}
-            </div>
-
-            {siteUser ? (
-              <>
-                <Link to="/profile" className="ml-account-row ml-account-link">
-                  <img
-                    className="ml-head-avatar"
-                    width={38}
-                    height={38}
-                    style={{ width: 38, height: 38 }}
-                    src={'/heads/' + encodeURIComponent(siteUser.nickname) + '.png'}
-                    alt={siteUser.nickname}
-                  />
-                  <div className="ml-account-meta">
-                    <div className="ml-account-name" style={{ fontSize: '0.96rem' }}>
-                      {siteUser.nickname}
-                    </div>
-                    <div className="ml-account-sub">
-                      {siteUser.clan?.name || (siteUser.stats?.online ? 'На сервере' : 'MaybeLand')}
-                    </div>
-                  </div>
-                </Link>
-
-                <div className="ml-stats-strip">
-                  <div className="ml-stat-cell">
-                    <div className="ml-stat-val">
-                      {formatHours(siteUser.stats?.totalPlayTimeSeconds)}
-                    </div>
-                    <div className="ml-stat-lbl">В игре</div>
-                  </div>
-                  <div className="ml-stat-cell">
-                    <div className="ml-stat-val">
-                      {(siteUser.stats?.blocksBroken ?? 0).toLocaleString('ru-RU')}
-                    </div>
-                    <div className="ml-stat-lbl">Блоков</div>
-                  </div>
-                  <div className="ml-stat-cell">
-                    <div className="ml-stat-val">{siteUser.stats?.joinCount ?? 0}</div>
-                    <div className="ml-stat-lbl">Входов</div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="stack" style={{ gap: 10 }}>
-                <div className="dim" style={{ fontSize: '0.84rem' }}>
-                  Аккаунт не привязан.
-                </div>
-                <button type="button" className="btn go sm" onClick={onOpenSiteLogin}>
-                  Войти в MaybeLand
-                </button>
-              </div>
-            )}
-          </section>
-
-          <section className="ml-rail-box">
-            <div className="row between">
-              <span
-                className="ml-section-title"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
+              <span className="ml-section-title ml-title-ic">
                 <Users size={14} />
-                <span>Онлайн</span>
+                <span>На сервере</span>
               </span>
               <span className="mono dim" style={{ fontSize: '0.8rem' }}>
                 {status.onlineCount}
@@ -458,35 +685,55 @@ export const PlayPage: React.FC<PlayPageProps> = ({
 
             {status.onlinePlayers.length > 0 ? (
               <div className="ml-online-list">
-                {status.onlinePlayers.map((p) => (
-                  <Link
-                    key={p.nickname}
-                    to={'/players/' + encodeURIComponent(p.nickname)}
-                    className="ml-online-player"
-                  >
-                    <span className="row" style={{ gap: 8 }}>
-                      <img
-                        src={'/heads/' + encodeURIComponent(p.nickname) + '.png'}
-                        alt={p.nickname}
-                        width={20}
-                        height={20}
-                        loading="lazy"
-                      />
-                      <span>{p.nickname}</span>
-                    </span>
-                    {p.dimensionId && (
-                      <span className="mono dim" style={{ fontSize: '0.7rem' }}>
-                        {p.dimensionId.replace('minecraft:', '')}
-                      </span>
-                    )}
-                  </Link>
-                ))}
+                {status.onlinePlayers.map((p) => {
+                  const isMe = p.nickname.toLowerCase() === meLower
+                  return (
+                    <div key={p.nickname} className="ml-online-row">
+                      <Link
+                        to={'/players/' + encodeURIComponent(p.nickname)}
+                        className="ml-online-player"
+                      >
+                        <span className="row" style={{ gap: 8, minWidth: 0 }}>
+                          <img
+                            src={headUrl(p.nickname)}
+                            alt={p.nickname}
+                            width={20}
+                            height={20}
+                            loading="lazy"
+                          />
+                          <span className="ml-online-nick">{p.nickname}</span>
+                        </span>
+                        {p.dimensionId && (
+                          <span className="mono dim" style={{ fontSize: '0.7rem', flexShrink: 0 }}>
+                            {p.dimensionId.replace('minecraft:', '')}
+                          </span>
+                        )}
+                      </Link>
+                      {isApproved && !isMe && (
+                        <button
+                          type="button"
+                          className="ml-icon-btn ml-online-msg-btn"
+                          title={'Написать ' + p.nickname}
+                          aria-label={'Написать ' + p.nickname}
+                          onClick={() => navigate('/messages/' + encodeURIComponent(p.nickname))}
+                        >
+                          <MessageCircle size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             ) : (
               <div className="dim" style={{ fontSize: '0.84rem' }}>
                 {status.online ? 'Сейчас никого нет.' : 'Сервер недоступен.'}
               </div>
             )}
+
+            <Link to="/map" className="btn sm" style={{ width: '100%', justifyContent: 'center' }}>
+              <Globe size={14} />
+              <span>Открыть карту мира</span>
+            </Link>
           </section>
         </aside>
       </div>
