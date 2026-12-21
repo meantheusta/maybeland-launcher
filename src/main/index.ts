@@ -2,7 +2,7 @@ import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, net, protocol, session, shell } from 'electron'
 import type {
   ConsoleLine,
   LauncherSettings,
@@ -29,7 +29,8 @@ import { launchMinecraftProcess } from './minecraft'
 import { SiteApiClient } from './siteApi'
 import { LauncherStore } from './store'
 
-const WEBVIEW_PARTITION = 'persist:maybeland'
+const APP_SCHEME = 'app'
+const APP_HOST = 'maybeland'
 const SESSION_COOKIE_NAME = 'ml_session'
 const ALLOWED_HOSTS = new Set(['maybe-land.ru', 'www.maybe-land.ru', 'map.maybe-land.ru'])
 const ALLOWED_PERMISSIONS = new Set([
@@ -39,7 +40,38 @@ const ALLOWED_PERMISSIONS = new Set([
   'fullscreen',
   'clipboard-sanitized-write',
   'pointerLock',
-  'mediaKeySystem',
+])
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json; charset=utf-8',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
+}
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
 ])
 
 let mainWindow: BrowserWindow | null = null
@@ -50,8 +82,6 @@ let runningPackId: string | null = null
 let msAuthAbort: AbortController | null = null
 let siteOnline = false
 let detectedJava: DetectedJava | null = null
-let syncingCookie = false
-let cookieSyncTimer: NodeJS.Timeout | null = null
 
 const EMPTY_STATUS: ServerStatus = {
   online: false,
@@ -61,9 +91,11 @@ const EMPTY_STATUS: ServerStatus = {
   offlineFallback: true,
 }
 
-function isAllowedHostUrl(rawUrl: string): boolean {
+function isAllowedOrigin(rawUrl: string): boolean {
   try {
     const u = new URL(rawUrl)
+    if (u.protocol === APP_SCHEME + ':' && u.hostname === APP_HOST) return true
+    if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')) return true
     return (u.protocol === 'https:' || u.protocol === 'http:') && ALLOWED_HOSTS.has(u.hostname.toLowerCase())
   } catch {
     return false
@@ -87,80 +119,119 @@ function getSiteOrigin(): string {
   return 'https://maybe-land.ru'
 }
 
-async function syncCookieFromToken(token: string, notifyWebview = true): Promise<void> {
-  const ses = session.fromPartition(WEBVIEW_PARTITION)
-  const origin = getSiteOrigin()
-  syncingCookie = true
-  try {
-    if (token) {
-      await ses.cookies.set({
-        url: origin,
-        name: SESSION_COOKIE_NAME,
-        value: token,
-        path: '/',
-        httpOnly: true,
-        secure: origin.startsWith('https://'),
-        sameSite: 'lax',
-        expirationDate: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
-      })
-    } else {
-      await ses.cookies.remove(origin, SESSION_COOKIE_NAME)
-    }
-    if (notifyWebview) {
-      sendToRenderer('launcher:cookieSynced', { loggedIn: Boolean(token) })
-    }
-  } catch {
-    // ignore cookie errors in offline/uninitialized state
-  } finally {
-    setTimeout(() => {
-      syncingCookie = false
-    }, 300)
-  }
-}
-
-async function syncTokenFromCookie(): Promise<void> {
-  if (syncingCookie) return
-  const ses = session.fromPartition(WEBVIEW_PARTITION)
-  const origin = getSiteOrigin()
-  try {
-    const cookies = await ses.cookies.get({ url: origin, name: SESSION_COOKIE_NAME })
-    const cookieVal = cookies[0]?.value || ''
-    const currentToken = store.getSecrets().siteToken || ''
-    if (cookieVal === currentToken) return
-    store.saveSecrets({ siteToken: cookieVal })
-    if (!cookieVal) {
-      store.saveCache({ siteUser: null })
-      sendToRenderer('launcher:state', buildState())
-    } else {
-      await refreshSiteData()
-    }
-  } catch {
-    // ignore
-  }
-}
-
-function configureWebviewSecurityAndSession(): void {
-  const ses = session.fromPartition(WEBVIEW_PARTITION)
+function configureSessionAndProtocol(): void {
+  const ses = session.defaultSession
 
   ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const originUrl = details?.requestingUrl || webContents.getURL() || ''
-    const ok = ALLOWED_PERMISSIONS.has(permission) && isAllowedHostUrl(originUrl)
-    callback(ok)
+    callback(ALLOWED_PERMISSIONS.has(permission) && isAllowedOrigin(originUrl))
   })
 
   ses.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
-    return ALLOWED_PERMISSIONS.has(permission) && isAllowedHostUrl(requestingOrigin || '')
+    return ALLOWED_PERMISSIONS.has(permission) && isAllowedOrigin(requestingOrigin || '')
   })
 
-  ses.cookies.on('changed', (_event, cookie) => {
-    if (syncingCookie) return
-    if (cookie.name !== SESSION_COOKIE_NAME) return
-    const domain = (cookie.domain || '').replace(/^\./, '').toLowerCase()
-    if (!ALLOWED_HOSTS.has(domain)) return
-    if (cookieSyncTimer) clearTimeout(cookieSyncTimer)
-    cookieSyncTimer = setTimeout(() => {
-      void syncTokenFromCookie()
-    }, 250)
+  // Inject session cookie + Origin for WebSocket voice and direct requests to maybe-land.ru
+  ses.webRequest.onBeforeSendHeaders(
+    {
+      urls: [
+        'https://maybe-land.ru/*',
+        'wss://maybe-land.ru/*',
+        'https://www.maybe-land.ru/*',
+        'wss://www.maybe-land.ru/*',
+      ],
+    },
+    (details, callback) => {
+      const headers = { ...details.requestHeaders }
+      const token = store?.getSecrets().siteToken || ''
+      if (token) {
+        const existingCookie = headers['Cookie'] || headers['cookie'] || ''
+        const parts = existingCookie
+          .split(';')
+          .map((s) => s.trim())
+          .filter((s) => s && !s.startsWith(SESSION_COOKIE_NAME + '='))
+        parts.push(SESSION_COOKIE_NAME + '=' + token)
+        headers['Cookie'] = parts.join('; ')
+        if (!headers['Authorization'] && !headers['authorization']) {
+          headers['Authorization'] = 'Bearer ' + token
+        }
+      }
+      headers['Origin'] = getSiteOrigin()
+      callback({ requestHeaders: headers })
+    }
+  )
+
+  const distDir = path.resolve(__dirname, '../../dist')
+
+  protocol.handle(APP_SCHEME, async (request) => {
+    const reqUrl = new URL(request.url)
+    const pathname = reqUrl.pathname || '/'
+
+    // Proxy MaybeLand public client API, player heads, and uploads natively
+    if (
+      pathname.startsWith('/api/') ||
+      pathname.startsWith('/heads/') ||
+      pathname.startsWith('/uploads/')
+    ) {
+      const origin = getSiteOrigin()
+      const targetUrl = new URL(pathname + reqUrl.search, origin).toString()
+      const headers = new Headers()
+      request.headers.forEach((value, key) => {
+        const k = key.toLowerCase()
+        if (k === 'host' || k === 'origin' || k === 'referer' || k === 'content-length' || k === 'connection') return
+        headers.set(key, value)
+      })
+      headers.set('Origin', origin)
+      const token = store?.getSecrets().siteToken || ''
+      if (token) {
+        headers.set('Cookie', SESSION_COOKIE_NAME + '=' + token)
+        if (!headers.has('authorization')) {
+          headers.set('Authorization', 'Bearer ' + token)
+        }
+      }
+
+      const method = (request.method || 'GET').toUpperCase()
+      let body: Uint8Array | undefined
+      if (method !== 'GET' && method !== 'HEAD') {
+        try {
+          const ab = await request.arrayBuffer()
+          if (ab.byteLength > 0) body = new Uint8Array(ab)
+        } catch {
+          body = undefined
+        }
+      }
+
+      try {
+        return await net.fetch(targetUrl, {
+          method,
+          headers,
+          body: body as BodyInit | undefined,
+        })
+      } catch {
+        return new Response(JSON.stringify({ error: 'Нет связи с сервером MaybeLand.' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        })
+      }
+    }
+
+    // Serve built static renderer assets
+    const decoded = decodeURIComponent(pathname === '/' ? '/index.html' : pathname)
+    const cleanRel = decoded.replace(/^\/+/, '')
+    let filePath = path.resolve(distDir, cleanRel)
+    if (!filePath.startsWith(distDir + path.sep) && filePath !== distDir) {
+      return new Response('Forbidden', { status: 403 })
+    }
+    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(distDir, 'index.html')
+    }
+    const ext = path.extname(filePath).toLowerCase()
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream'
+    const data = fs.readFileSync(filePath)
+    return new Response(data, {
+      status: 200,
+      headers: { 'Content-Type': contentType },
+    })
   })
 }
 
@@ -214,7 +285,6 @@ async function refreshSiteData(): Promise<LauncherState> {
     }
     if (!sessionRes.user && secrets.siteToken) {
       store.saveSecrets({ siteToken: '' })
-      void syncCookieFromToken('', false)
     }
   }
   if (manifest) patch.manifest = manifest
@@ -237,7 +307,7 @@ function createWindow(): void {
   const iconPath = path.resolve(__dirname, '../../assets/icon.png')
   mainWindow = new BrowserWindow({
     width: 1280,
-    height: 800,
+    height: 820,
     minWidth: 980,
     minHeight: 640,
     frame: false,
@@ -247,7 +317,7 @@ function createWindow(): void {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      webviewTag: true,
+      webviewTag: false,
       sandbox: false,
     },
   })
@@ -255,22 +325,12 @@ function createWindow(): void {
   if (process.env.VITE_DEV_SERVER_URL) {
     void mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL)
   } else {
-    void mainWindow.loadFile(path.resolve(__dirname, '../../dist/index.html'))
+    void mainWindow.loadURL(APP_SCHEME + '://' + APP_HOST + '/index.html')
   }
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
-  })
-
-  mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
-    delete webPreferences.preload
-    webPreferences.nodeIntegration = false
-    webPreferences.contextIsolation = true
-    webPreferences.sandbox = true
-    if (!isAllowedHostUrl(params.src || '')) {
-      event.preventDefault()
-    }
   })
 }
 
@@ -301,7 +361,6 @@ function registerIpc(): void {
     const res = await siteApi.login(nickname, password)
     if (!res.ok) return res
     store.saveSecrets({ siteToken: res.token })
-    await syncCookieFromToken(res.token, true)
     const settings = store.getSettings()
     if (!settings.offlineNickname) {
       store.saveSettings({ offlineNickname: res.user.nickname })
@@ -314,7 +373,6 @@ function registerIpc(): void {
     const res = await siteApi.verify2fa(ticket, code)
     if (!res.ok) return { ok: false, error: ('error' in res && res.error) || 'Неверный код' }
     store.saveSecrets({ siteToken: res.token })
-    await syncCookieFromToken(res.token, true)
     const settings = store.getSettings()
     if (!settings.offlineNickname) {
       store.saveSettings({ offlineNickname: res.user.nickname })
@@ -328,7 +386,6 @@ function registerIpc(): void {
     await siteApi.logout(token)
     store.saveSecrets({ siteToken: '' })
     store.saveCache({ siteUser: null })
-    await syncCookieFromToken('', true)
     const state = buildState()
     sendToRenderer('launcher:state', state)
     return state
@@ -448,13 +505,11 @@ function registerIpc(): void {
     const emitConsole = (line: ConsoleLine) => sendToRenderer('launcher:console', line)
 
     try {
-      // Auto-install site pack if not installed yet
       if (!isBuiltinPack(packId) && !installed) {
         if (!sitePack) return { ok: false, error: 'Сборка недоступна в оффлайне — сначала установите её' }
         await installSitePack(store, settings.siteUrl, sitePack, mcVersion, emitProgress, serverAddress)
       }
 
-      // Resolve auth profile
       let profile: { id: string; name: string; accessToken: string; userType: 'mojang' | 'legacy' }
       const secrets = store.getSecrets()
       if (settings.authMode === 'online') {
@@ -475,14 +530,12 @@ function registerIpc(): void {
         profile = { ...off, userType: 'legacy' }
       }
 
-      // Ensure Java
       emitProgress({ stage: 'install-java', packId, message: 'Проверка Java ' + requiredJava + '...', percent: 10 })
       const java = await ensureJava(store.runtimeDir, requiredJava, settings.javaPath, (msg, percent) =>
         emitProgress({ stage: 'install-java', packId, message: msg, percent })
       )
       detectedJava = java
 
-      // Request short-lived passwordless play grant if logged into MaybeLand account (non-blocking)
       if (secrets.siteToken) {
         const granted = await siteApi.requestPlayGrant(secrets.siteToken)
         if (granted) {
@@ -557,43 +610,12 @@ function registerIpc(): void {
   ipcMain.handle('window:close', () => mainWindow?.close())
 }
 
-app.on('web-contents-created', (_event, contents) => {
-  if (contents.getType() !== 'webview') return
-
-  contents.setWindowOpenHandler(({ url }) => {
-    if (isAllowedHostUrl(url)) {
-      void contents.loadURL(url)
-    } else if (/^https?:\/\//i.test(url)) {
-      void shell.openExternal(url)
-    }
-    return { action: 'deny' }
-  })
-
-  contents.on('will-navigate', (event, url) => {
-    if (!isAllowedHostUrl(url)) {
-      event.preventDefault()
-      if (/^https?:\/\//i.test(url)) {
-        void shell.openExternal(url)
-      }
-    }
-  })
-})
-
 app.whenReady().then(async () => {
   const dataDir = process.env.MAYBELAND_DATA_DIR || path.join(app.getPath('userData'), 'MaybeLandData')
   store = new LauncherStore(dataDir)
   siteApi = new SiteApiClient(store.getSettings().siteUrl)
 
-  configureWebviewSecurityAndSession()
-
-  // Initial bidirectional session sync
-  const savedToken = store.getSecrets().siteToken || ''
-  if (savedToken) {
-    await syncCookieFromToken(savedToken, false)
-  } else {
-    await syncTokenFromCookie()
-  }
-
+  configureSessionAndProtocol()
   registerIpc()
   createWindow()
 
@@ -624,6 +646,8 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  siteApi?.stopLiveStream()
-  if (process.platform !== 'darwin') app.quit()
+  if (process.platform !== 'darwin') {
+    siteApi?.stopLiveStream()
+    app.quit()
+  }
 })

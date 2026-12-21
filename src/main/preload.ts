@@ -41,7 +41,6 @@ export interface MaybeLandBridge {
   onConsole: (cb: (line: ConsoleLine) => void) => () => void
   onStateChanged: (cb: (state: LauncherState) => void) => () => void
   onMsAuthDone: (cb: (res: { ok: boolean; error?: string }) => void) => () => void
-  onCookieSynced: (cb: (ev: { loggedIn: boolean }) => void) => () => void
 }
 
 const bridge: MaybeLandBridge = {
@@ -86,11 +85,6 @@ const bridge: MaybeLandBridge = {
     const handler = (_e: Electron.IpcRendererEvent, res: { ok: boolean; error?: string }) => cb(res)
     ipcRenderer.on('ms:authDone', handler)
     return () => ipcRenderer.removeListener('ms:authDone', handler)
-  },
-  onCookieSynced: (cb) => {
-    const handler = (_e: Electron.IpcRendererEvent, ev: { loggedIn: boolean }) => cb(ev)
-    ipcRenderer.on('launcher:cookieSynced', handler)
-    return () => ipcRenderer.removeListener('launcher:cookieSynced', handler)
   },
 }
 

@@ -2,6 +2,5 @@ node_modules/
 dist/
 dist-electron/
 release/
-*.exe
 *.log
-.env*
+.DS_Store

@@ -8,20 +8,33 @@ import type {
   ProgressEvent,
 } from '../shared/types'
 import { MsLoginModal, SiteLoginModal } from './components/LoginModal'
-import { Sidebar, type NativeTab, type NavTab } from './components/Sidebar'
-import { SiteWebView } from './components/SiteWebView'
+import { Sidebar, type NavTab } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
+import { setSiteOriginForVoice } from './lib/api'
+import { LiveProvider } from './lib/live'
+import { ClansPage } from './pages/ClansPage'
 import { ConsolePage } from './pages/ConsolePage'
+import { ForumPage } from './pages/ForumPage'
 import { HomePage } from './pages/HomePage'
+import { MapPage } from './pages/MapPage'
+import { MarketPage } from './pages/MarketPage'
+import { MessagesPage } from './pages/MessagesPage'
+import { NewsPage } from './pages/NewsPage'
 import { PacksPage } from './pages/PacksPage'
+import { PlayersPage } from './pages/PlayersPage'
+import { ProfilePage } from './pages/ProfilePage'
+import { RulesPage } from './pages/RulesPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { TicketsPage } from './pages/TicketsPage'
+import { VotesPage } from './pages/VotesPage'
+import { VoiceProvider } from './voice/VoiceContext'
 
 export const App: React.FC = () => {
   const [state, setState] = useState<LauncherState | null>(null)
   const [tab, setTab] = useState<NavTab>('home')
-  const [sitePath, setSitePath] = useState<string>('/messages')
-  const [navNonce, setNavNonce] = useState<number>(0)
-  const [reloadNonce, setReloadNonce] = useState<number>(0)
+  const [targetDmNick, setTargetDmNick] = useState<string | null>(null)
+  const [targetPlayerNick, setTargetPlayerNick] = useState<string | null>(null)
+  const [targetClanId, setTargetClanId] = useState<string | null>(null)
   const [progress, setProgress] = useState<ProgressEvent | null>(null)
   const [logs, setLogs] = useState<ConsoleLine[]>([])
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
@@ -39,9 +52,6 @@ export const App: React.FC = () => {
     const offCon = window.maybeland.onConsole((line) => {
       setLogs((prev) => (prev.length > 1500 ? [...prev.slice(-1200), line] : [...prev, line]))
     })
-    const offCookie = window.maybeland.onCookieSynced(() => {
-      setReloadNonce((n) => n + 1)
-    })
     const offMs = window.maybeland.onMsAuthDone((res) => {
       if (res.ok) {
         setModal(null)
@@ -55,7 +65,6 @@ export const App: React.FC = () => {
       offState()
       offProg()
       offCon()
-      offCookie()
       offMs()
     }
   }, [])
@@ -63,7 +72,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!state) return
     document.documentElement.setAttribute('data-theme', state.settings.theme)
-  }, [state?.settings.theme])
+    setSiteOriginForVoice(state.settings.siteUrl)
+  }, [state?.settings.theme, state?.settings.siteUrl])
 
   const saveSettings = useCallback((patch: Partial<LauncherSettings>) => {
     void window.maybeland.saveSettings(patch).then((next) => {
@@ -93,17 +103,13 @@ export const App: React.FC = () => {
   const handleLaunch = useCallback(async (packId: string) => {
     setErrorBanner(null)
     const res = await window.maybeland.gameLaunch(packId)
-    if (!res.ok && res.error) {
-      setErrorBanner(res.error)
-    }
+    if (!res.ok && res.error) setErrorBanner(res.error)
   }, [])
 
   const handleInstall = useCallback(async (packId: string) => {
     setErrorBanner(null)
     const res = await window.maybeland.packInstall(packId)
-    if (!res.ok && res.error) {
-      setErrorBanner(res.error)
-    }
+    if (!res.ok && res.error) setErrorBanner(res.error)
   }, [])
 
   const handleDelete = useCallback(async (packId: string) => {
@@ -121,14 +127,19 @@ export const App: React.FC = () => {
     [saveSettings]
   )
 
-  const handleNativeTab = useCallback((next: NativeTab) => {
-    setTab(next)
+  const openDm = useCallback((nickname: string) => {
+    setTargetDmNick(nickname)
+    setTab('messages')
   }, [])
 
-  const handleSiteRoute = useCallback((nextPath: string) => {
-    setSitePath(nextPath)
-    setNavNonce((n) => n + 1)
-    setTab('site')
+  const openPlayer = useCallback((nickname: string) => {
+    setTargetPlayerNick(nickname)
+    setTab('players')
+  }, [])
+
+  const openClan = useCallback((clanId: string) => {
+    setTargetClanId(clanId)
+    setTab('clans')
   }, [])
 
   if (!state) {
@@ -147,106 +158,179 @@ export const App: React.FC = () => {
     )
   }
 
+  const loggedIn = Boolean(state.siteUser)
+  const approved = Boolean(state.siteUser?.approved)
+  const userKey = state.siteUser?.nickname || 'guest'
+  const isFullBleed = tab === 'messages' || tab === 'map'
+
   return (
-    <div className="app-shell">
-      <TitleBar
-        theme={state.settings.theme}
-        status={state.status}
-        siteOnline={state.siteOnline}
-        onToggleTheme={() =>
-          saveSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' })
-        }
-        onRefresh={() => void window.maybeland.refreshSite()}
-      />
+    <LiveProvider userKey={userKey} enabled={state.siteOnline}>
+      <VoiceProvider loggedIn={loggedIn} approved={approved}>
+        <div className="app-shell">
+          <TitleBar
+            theme={state.settings.theme}
+            status={state.status}
+            siteOnline={state.siteOnline}
+            onToggleTheme={() =>
+              saveSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' })
+            }
+            onRefresh={() => void window.maybeland.refreshSite()}
+          />
 
-      <div className="workspace">
-        <Sidebar
-          tab={tab}
-          sitePath={sitePath}
-          state={state}
-          onNativeTab={handleNativeTab}
-          onSiteRoute={handleSiteRoute}
-          onAuthMode={(mode: AuthMode) => saveSettings({ authMode: mode })}
-          onOfflineNick={(nick: string) => saveSettings({ offlineNickname: nick })}
-          onOpenSiteLogin={() => setModal('site')}
-          onSiteLogout={() => void window.maybeland.siteLogout()}
-          onOpenMsLogin={() => void openMsLogin()}
-          onMsLogout={() => void window.maybeland.msLogout()}
-        />
+          <div className="workspace">
+            <Sidebar
+              tab={tab}
+              state={state}
+              onTab={(next) => {
+                if (next !== 'players') setTargetPlayerNick(null)
+                if (next !== 'clans') setTargetClanId(null)
+                setTab(next)
+              }}
+              onAuthMode={(mode: AuthMode) => saveSettings({ authMode: mode })}
+              onOfflineNick={(nick: string) => saveSettings({ offlineNickname: nick })}
+              onOpenSiteLogin={() => setModal('site')}
+              onSiteLogout={() => void window.maybeland.siteLogout()}
+              onOpenMsLogin={() => void openMsLogin()}
+              onMsLogout={() => void window.maybeland.msLogout()}
+            />
 
-        <main className="main-area">
-          <div className={'content' + (tab === 'site' ? ' hidden' : '')}>
-            {errorBanner && (
-              <div
-                className="panel row between"
-                style={{ marginBottom: '14px', borderColor: 'var(--redstone)' }}
-              >
-                <span style={{ color: 'var(--redstone)', fontSize: '0.88rem' }}>{errorBanner}</span>
-                <button className="btn sm" onClick={() => setErrorBanner(null)}>
-                  Скрыть
-                </button>
+            <main className="main-area">
+              <div className={isFullBleed ? 'content full-bleed' : 'content'}>
+                {errorBanner && !isFullBleed && (
+                  <div
+                    className="panel row between"
+                    style={{ marginBottom: '14px', borderColor: 'var(--redstone)' }}
+                  >
+                    <span style={{ color: 'var(--redstone)', fontSize: '0.88rem' }}>{errorBanner}</span>
+                    <button className="btn sm" onClick={() => setErrorBanner(null)}>
+                      Скрыть
+                    </button>
+                  </div>
+                )}
+
+                {tab === 'home' && (
+                  <HomePage
+                    state={state}
+                    progress={progress}
+                    onLaunch={handleLaunch}
+                    onKill={() => void window.maybeland.gameKill()}
+                    onOpenPacks={() => setTab('packs')}
+                    onOpenSiteLogin={() => setModal('site')}
+                    onSelectPack={handleSelectPack}
+                  />
+                )}
+
+                {tab === 'packs' && (
+                  <PacksPage
+                    state={state}
+                    progress={progress}
+                    onInstall={handleInstall}
+                    onLaunch={handleLaunch}
+                    onDelete={handleDelete}
+                  />
+                )}
+
+                {tab === 'messages' && (
+                  <MessagesPage
+                    siteUser={state.siteUser}
+                    initialDmNick={targetDmNick}
+                    onConsumedInitialDm={() => setTargetDmNick(null)}
+                    onOpenLogin={() => setModal('site')}
+                    onOpenPlayer={openPlayer}
+                  />
+                )}
+
+                {tab === 'map' && <MapPage />}
+
+                {tab === 'votes' && (
+                  <VotesPage
+                    loggedIn={loggedIn}
+                    onOpenLogin={() => setModal('site')}
+                    onOpenPlayer={openPlayer}
+                  />
+                )}
+
+                {tab === 'clans' && (
+                  <ClansPage
+                    initialClanId={targetClanId}
+                    loggedIn={loggedIn}
+                    onOpenLogin={() => setModal('site')}
+                    onOpenPlayer={openPlayer}
+                  />
+                )}
+
+                {tab === 'forum' && (
+                  <ForumPage
+                    loggedIn={loggedIn}
+                    onOpenLogin={() => setModal('site')}
+                    onOpenPlayer={openPlayer}
+                  />
+                )}
+
+                {tab === 'market' && (
+                  <MarketPage
+                    loggedIn={loggedIn}
+                    myNickname={state.siteUser?.nickname}
+                    onOpenLogin={() => setModal('site')}
+                    onOpenDm={openDm}
+                    onOpenPlayer={openPlayer}
+                  />
+                )}
+
+                {tab === 'news' && <NewsPage onOpenPlayer={openPlayer} />}
+
+                {tab === 'players' && (
+                  <PlayersPage
+                    initialPlayer={targetPlayerNick}
+                    myNickname={state.siteUser?.nickname}
+                    loggedIn={loggedIn}
+                    onOpenDm={openDm}
+                    onOpenClan={openClan}
+                    onOpenLogin={() => setModal('site')}
+                  />
+                )}
+
+                {tab === 'tickets' && (
+                  <TicketsPage loggedIn={loggedIn} onOpenLogin={() => setModal('site')} />
+                )}
+
+                {tab === 'rules' && <RulesPage />}
+
+                {tab === 'profile' && (
+                  <ProfilePage
+                    siteUser={state.siteUser}
+                    onLogout={() => void window.maybeland.siteLogout()}
+                  />
+                )}
+
+                {tab === 'console' && (
+                  <ConsolePage
+                    lines={logs}
+                    running={Boolean(state.runningPackId)}
+                    onClear={() => setLogs([])}
+                    onKill={() => void window.maybeland.gameKill()}
+                  />
+                )}
+
+                {tab === 'settings' && (
+                  <SettingsPage
+                    state={state}
+                    onSave={saveSettings}
+                    onDetectJava={() => void window.maybeland.detectJava()}
+                  />
+                )}
               </div>
-            )}
-
-            {tab === 'home' && (
-              <HomePage
-                state={state}
-                progress={progress}
-                onLaunch={handleLaunch}
-                onKill={() => void window.maybeland.gameKill()}
-                onOpenPacks={() => setTab('packs')}
-                onOpenSiteLogin={() => setModal('site')}
-                onSelectPack={handleSelectPack}
-              />
-            )}
-
-            {tab === 'packs' && (
-              <PacksPage
-                state={state}
-                progress={progress}
-                onInstall={handleInstall}
-                onLaunch={handleLaunch}
-                onDelete={handleDelete}
-              />
-            )}
-
-            {tab === 'console' && (
-              <ConsolePage
-                lines={logs}
-                running={Boolean(state.runningPackId)}
-                onClear={() => setLogs([])}
-                onKill={() => void window.maybeland.gameKill()}
-              />
-            )}
-
-            {tab === 'settings' && (
-              <SettingsPage
-                state={state}
-                onSave={saveSettings}
-                onDetectJava={() => void window.maybeland.detectJava()}
-              />
-            )}
+            </main>
           </div>
 
-          <SiteWebView
-            visible={tab === 'site'}
-            siteBaseUrl={state.settings.siteUrl}
-            targetPath={sitePath}
-            navNonce={navNonce}
-            siteOnline={state.siteOnline}
-            reloadNonce={reloadNonce}
-            onRetryOnline={() => void window.maybeland.refreshSite()}
-            onPathChange={(p) => setSitePath(p)}
-          />
-        </main>
-      </div>
-
-      {modal === 'site' && (
-        <SiteLoginModal onClose={() => setModal(null)} onSuccess={() => setModal(null)} />
-      )}
-      {modal === 'ms' && (
-        <MsLoginModal prompt={msPrompt} error={msError} onClose={closeMsLogin} />
-      )}
-    </div>
+          {modal === 'site' && (
+            <SiteLoginModal onClose={() => setModal(null)} onSuccess={() => setModal(null)} />
+          )}
+          {modal === 'ms' && (
+            <MsLoginModal prompt={msPrompt} error={msError} onClose={closeMsLogin} />
+          )}
+        </div>
+      </VoiceProvider>
+    </LiveProvider>
   )
 }

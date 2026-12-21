@@ -1,70 +1,76 @@
 import React from 'react'
 import {
   BookOpen,
-  Globe,
+  HeadphoneOff,
+  Headphones,
   LifeBuoy,
-  LogIn,
   LogOut,
   Map as MapIcon,
   MessageSquare,
   MessagesSquare,
+  Mic,
+  MicOff,
   Newspaper,
   Package,
+  PhoneOff,
   Play,
   Settings,
   Shield,
-  ShoppingBag,
+  Store,
   Terminal,
   User,
   Users,
   Vote,
 } from 'lucide-react'
 import type { AuthMode, LauncherState } from '../../shared/types'
+import { headUrl } from '../lib/api'
+import { useLive } from '../lib/live'
+import { useVoice } from '../voice/VoiceContext'
 
-export type NativeTab = 'home' | 'packs' | 'settings' | 'console'
-export type NavTab = NativeTab | 'site'
-
-export interface SiteRouteItem {
-  path: string
-  label: string
-  icon: React.ReactNode
-}
-
-export const SITE_ROUTES: SiteRouteItem[] = [
-  { path: '/messages', label: 'ЛС и Войс', icon: <MessageSquare size={15} /> },
-  { path: '/map', label: 'Карта мира', icon: <MapIcon size={15} /> },
-  { path: '/votes', label: 'Голосования', icon: <Vote size={15} /> },
-  { path: '/clans', label: 'Кланы', icon: <Shield size={15} /> },
-  { path: '/forum', label: 'Форум', icon: <MessagesSquare size={15} /> },
-  { path: '/market', label: 'Объявления', icon: <ShoppingBag size={15} /> },
-  { path: '/news', label: 'Новости', icon: <Newspaper size={15} /> },
-  { path: '/players', label: 'Игроки', icon: <Users size={15} /> },
-  { path: '/tickets', label: 'Тикеты', icon: <LifeBuoy size={15} /> },
-  { path: '/about/rules', label: 'Правила', icon: <BookOpen size={15} /> },
-  { path: '/profile', label: 'Профиль', icon: <User size={15} /> },
-  { path: '/', label: 'Сайт', icon: <Globe size={15} /> },
-]
+export type NavTab =
+  | 'home'
+  | 'packs'
+  | 'messages'
+  | 'map'
+  | 'votes'
+  | 'clans'
+  | 'forum'
+  | 'market'
+  | 'news'
+  | 'players'
+  | 'tickets'
+  | 'rules'
+  | 'profile'
+  | 'console'
+  | 'settings'
 
 interface SidebarProps {
   tab: NavTab
-  sitePath: string
   state: LauncherState
-  onNativeTab: (tab: NativeTab) => void
-  onSiteRoute: (path: string) => void
-  onAuthMode: (mode: AuthMode) => void
-  onOfflineNick: (nick: string) => void
+  onTab: (t: NavTab) => void
+  onAuthMode: (m: AuthMode) => void
+  onOfflineNick: (n: string) => void
   onOpenSiteLogin: () => void
   onSiteLogout: () => void
   onOpenMsLogin: () => void
   onMsLogout: () => void
 }
 
+const COMMUNITY_ITEMS: Array<{ id: NavTab; label: string; Icon: React.ComponentType<{ size?: number | string }> }> = [
+  { id: 'votes', label: 'Голосования', Icon: Vote },
+  { id: 'clans', label: 'Кланы', Icon: Shield },
+  { id: 'forum', label: 'Форум', Icon: MessagesSquare },
+  { id: 'market', label: 'Объявления', Icon: Store },
+  { id: 'news', label: 'Новости', Icon: Newspaper },
+  { id: 'players', label: 'Игроки', Icon: Users },
+  { id: 'tickets', label: 'Тикеты', Icon: LifeBuoy },
+  { id: 'rules', label: 'Правила', Icon: BookOpen },
+]
+
 export const Sidebar: React.FC<SidebarProps> = ({
   tab,
-  sitePath,
   state,
-  onNativeTab,
-  onSiteRoute,
+  onTab,
   onAuthMode,
   onOfflineNick,
   onOpenSiteLogin,
@@ -73,112 +79,156 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onMsLogout,
 }) => {
   const { settings, siteUser, msAccount } = state
-  const siteBase = settings.siteUrl.replace(/\/+$/, '')
+  const { unread } = useLive()
+  const voice = useVoice()
+
   const activeNick =
     settings.authMode === 'online'
-      ? msAccount?.name || 'Не выполнен вход'
-      : settings.offlineNickname || siteUser?.nickname || 'Player'
+      ? msAccount?.name || 'Microsoft'
+      : settings.offlineNickname.trim() || siteUser?.nickname || 'Player'
 
-  const isRouteActive = (routePath: string) => {
-    if (tab !== 'site') return false
-    if (routePath === '/') return sitePath === '/' || sitePath === ''
-    return sitePath === routePath || sitePath.startsWith(routePath + '/')
-  }
+  const dmUnread = (unread.dm || 0) + (unread.friends || 0)
 
   return (
     <aside className="sidebar">
-      <div className="stack" style={{ gap: '10px' }}>
+      <div className="sidebar-scroll">
         <div className="sidebar-group">
           <div className="section-label">Лаунчер</div>
-          <nav className="nav-list">
-            <button className={'nav-item' + (tab === 'home' ? ' active' : '')} onClick={() => onNativeTab('home')}>
-              <Play size={15} />
-              <span>Играть</span>
-            </button>
-            <button className={'nav-item' + (tab === 'packs' ? ' active' : '')} onClick={() => onNativeTab('packs')}>
-              <Package size={15} />
-              <span>Сборки</span>
-            </button>
-            <button
-              className={'nav-item' + (tab === 'settings' ? ' active' : '')}
-              onClick={() => onNativeTab('settings')}
-            >
-              <Settings size={15} />
-              <span>Настройки</span>
-            </button>
-            <button
-              className={'nav-item' + (tab === 'console' ? ' active' : '')}
-              onClick={() => onNativeTab('console')}
-            >
-              <Terminal size={15} />
-              <span>Консоль</span>
-            </button>
-          </nav>
+          <button className={'nav-item' + (tab === 'home' ? ' active' : '')} onClick={() => onTab('home')}>
+            <Play size={15} />
+            <span>Играть</span>
+          </button>
+          <button className={'nav-item' + (tab === 'packs' ? ' active' : '')} onClick={() => onTab('packs')}>
+            <Package size={15} />
+            <span>Сборки</span>
+          </button>
+        </div>
+
+        <div className="sidebar-group">
+          <div className="section-label">Общение</div>
+          <button
+            className={'nav-item' + (tab === 'messages' ? ' active' : '')}
+            onClick={() => onTab('messages')}
+          >
+            <MessageSquare size={15} />
+            <span style={{ flex: 1, textAlign: 'left' }}>ЛС и Войс</span>
+            {voice.session.status === 'live' && <span className="voice-live-dot" title="В голосе" />}
+            {dmUnread > 0 && <span className="mini-badge">{dmUnread}</span>}
+          </button>
+          <button className={'nav-item' + (tab === 'map' ? ' active' : '')} onClick={() => onTab('map')}>
+            <MapIcon size={15} />
+            <span>Карта мира</span>
+          </button>
         </div>
 
         <div className="sidebar-group">
           <div className="section-label">Сообщество</div>
-          <nav className="nav-list">
-            {SITE_ROUTES.map((item) => (
-              <button
-                key={item.path}
-                className={'nav-item' + (isRouteActive(item.path) ? ' active' : '')}
-                onClick={() => onSiteRoute(item.path)}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
+          {COMMUNITY_ITEMS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              className={'nav-item' + (tab === id ? ' active' : '')}
+              onClick={() => onTab(id)}
+            >
+              <Icon size={15} />
+              <span style={{ flex: 1, textAlign: 'left' }}>{label}</span>
+              {id === 'tickets' && (unread.tickets || 0) > 0 && (
+                <span className="mini-badge">{unread.tickets}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <div className="sidebar-group">
+          <div className="section-label">Система</div>
+          <button className={'nav-item' + (tab === 'profile' ? ' active' : '')} onClick={() => onTab('profile')}>
+            <User size={15} />
+            <span>Профиль</span>
+          </button>
+          <button className={'nav-item' + (tab === 'console' ? ' active' : '')} onClick={() => onTab('console')}>
+            <Terminal size={15} />
+            <span>Консоль</span>
+          </button>
+          <button className={'nav-item' + (tab === 'settings' ? ' active' : '')} onClick={() => onTab('settings')}>
+            <Settings size={15} />
+            <span>Настройки</span>
+          </button>
         </div>
       </div>
 
-      <div className="stack" style={{ gap: '10px' }}>
-        <div className="sidebar-section">
-          <div className="section-label" style={{ padding: 0 }}>
-            Режим запуска
+      {/* Persistent Active Voice Bar — stays live across all tabs */}
+      {voice.session.status !== 'idle' && (
+        <div className="voice-sidebar-bar">
+          <button className="voice-sidebar-info" onClick={() => onTab('messages')}>
+            <span className={'voice-live-dot' + (voice.session.selfSpeaking ? ' talking' : '')} />
+            <div style={{ minWidth: 0, textAlign: 'left' }}>
+              <div className="voice-sidebar-status">
+                {voice.session.status === 'live' ? 'Голос активен' : 'Подключение...'}
+              </div>
+              <div className="voice-sidebar-channel">{voice.session.channelName}</div>
+            </div>
+          </button>
+          <div className="row" style={{ gap: '2px' }}>
+            <button
+              className={'icon-btn' + (voice.session.muted ? ' danger' : '')}
+              title={voice.session.muted ? 'Включить микрофон' : 'Выключить микрофон'}
+              onClick={voice.toggleMute}
+            >
+              {voice.session.muted ? <MicOff size={14} /> : <Mic size={14} />}
+            </button>
+            <button
+              className={'icon-btn' + (voice.session.deaf ? ' danger' : '')}
+              title={voice.session.deaf ? 'Включить звук' : 'Выключить звук'}
+              onClick={voice.toggleDeaf}
+            >
+              {voice.session.deaf ? <HeadphoneOff size={14} /> : <Headphones size={14} />}
+            </button>
+            <button className="icon-btn danger" title="Выйти из голоса" onClick={voice.leave}>
+              <PhoneOff size={14} />
+            </button>
           </div>
-          <div className="seg">
-            <button aria-pressed={settings.authMode === 'online'} onClick={() => onAuthMode('online')}>
-              Онлайн
-            </button>
-            <button aria-pressed={settings.authMode === 'offline'} onClick={() => onAuthMode('offline')}>
-              Оффлайн
-            </button>
+        </div>
+      )}
+
+      <div className="sidebar-footer">
+        <div className="sidebar-section">
+          <div className="row between" style={{ marginBottom: '6px' }}>
+            <div className="section-label" style={{ padding: 0 }}>Вход в игру</div>
+            <div className="mode-toggle">
+              <button
+                className={settings.authMode === 'offline' ? 'active' : ''}
+                onClick={() => onAuthMode('offline')}
+              >
+                Ник
+              </button>
+              <button
+                className={settings.authMode === 'online' ? 'active' : ''}
+                onClick={() => onAuthMode('online')}
+              >
+                Лицензия
+              </button>
+            </div>
           </div>
 
           {settings.authMode === 'online' ? (
             msAccount ? (
-              <div className="stack" style={{ gap: '6px' }}>
-                <div className="account-row">
-                  <img
-                    className="head-avatar"
-                    src={'https://mc-heads.net/avatar/' + encodeURIComponent(msAccount.name) + '/32'}
-                    alt={msAccount.name}
-                  />
-                  <div className="account-meta">
-                    <div className="account-name">{msAccount.name}</div>
-                    <div className="account-sub">Microsoft</div>
-                  </div>
+              <div className="account-row">
+                <img className="head-avatar" src={headUrl(msAccount.name)} alt={msAccount.name} />
+                <div className="account-meta">
+                  <div className="account-name">{msAccount.name}</div>
+                  <div className="account-sub">Microsoft</div>
                 </div>
-                <button className="btn sm wide" onClick={onMsLogout}>
+                <button className="icon-btn" title="Выйти из Microsoft" onClick={onMsLogout}>
                   <LogOut size={13} />
-                  <span>Выйти из Microsoft</span>
                 </button>
               </div>
             ) : (
-              <button className="btn diamond sm wide" onClick={onOpenMsLogin}>
-                <LogIn size={13} />
-                <span>Войти через Microsoft</span>
+              <button className="btn sm wide" onClick={onOpenMsLogin}>
+                Войти через Microsoft
               </button>
             )
           ) : (
             <div className="account-row">
-              <img
-                className="head-avatar"
-                src={siteBase + '/heads/' + encodeURIComponent(activeNick) + '.png'}
-                alt={activeNick}
-              />
+              <img className="head-avatar" src={headUrl(activeNick)} alt={activeNick} />
               <input
                 className="input"
                 value={settings.offlineNickname}
@@ -191,34 +241,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div className="sidebar-section">
-          <div className="section-label" style={{ padding: 0 }}>
-            Аккаунт MaybeLand
-          </div>
+          <div className="section-label" style={{ padding: 0 }}>Аккаунт MaybeLand</div>
           {siteUser ? (
-            <div className="stack" style={{ gap: '6px' }}>
-              <div className="account-row">
-                <img
-                  className="head-avatar"
-                  src={siteBase + '/heads/' + encodeURIComponent(siteUser.nickname) + '.png'}
-                  alt={siteUser.nickname}
-                />
-                <div className="account-meta">
-                  <div className="account-name">{siteUser.nickname}</div>
-                  <div className="account-sub">
-                    {siteUser.clan?.name ? siteUser.clan.name + ' · ' : ''}
-                    {siteUser.approved ? 'одобрен' : 'на проверке'}
-                  </div>
+            <div className="account-row">
+              <img
+                className="head-avatar"
+                src={headUrl(siteUser.nickname)}
+                alt={siteUser.nickname}
+                style={{ cursor: 'pointer' }}
+                onClick={() => onTab('profile')}
+              />
+              <div className="account-meta" style={{ cursor: 'pointer' }} onClick={() => onTab('profile')}>
+                <div className="account-name">{siteUser.nickname}</div>
+                <div className="account-sub">
+                  {siteUser.clan?.name ? siteUser.clan.name + ' · ' : ''}
+                  {siteUser.approved ? 'одобрен' : 'на проверке'}
                 </div>
               </div>
-              <button className="btn sm wide" onClick={onSiteLogout}>
+              <button className="icon-btn" title="Выйти" onClick={onSiteLogout}>
                 <LogOut size={13} />
-                <span>Выйти</span>
               </button>
             </div>
           ) : (
             <button className="btn sm wide" onClick={onOpenSiteLogin}>
               <User size={13} />
-              <span>Войти на сайт</span>
+              <span>Войти в аккаунт</span>
             </button>
           )}
         </div>
