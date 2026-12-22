@@ -1,71 +1,53 @@
-import React, { useEffect, useState } from 'react'
-import { Download, FolderOpen, Play, RefreshCw, Search, Sliders, Trash2, X } from 'lucide-react'
+import React, { useState } from 'react'
+import { Download, FolderOpen, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react'
 import type { LauncherState, ModItem, ProgressEvent } from '../../shared/types'
 
 interface PacksPageProps {
   state: LauncherState
   progress: ProgressEvent | null
   onSelectPack: (packId: string) => void
-  onInstall: (packId: string) => void
-  onUpdateAndLaunch: (packId: string) => void
-  onLaunch: (packId: string) => void
-  onDelete: (packId: string) => void
+  onInstallPack: (packId: string) => void
+  onDeletePack: (packId: string) => void
 }
 
-function formatSize(bytes?: number): string {
-  if (!bytes) return ''
-  const mb = bytes / (1024 * 1024)
-  return mb >= 1 ? mb.toFixed(1) + ' МБ' : Math.round(bytes / 1024) + ' КБ'
+function fmtMb(bytes?: number): string {
+  if (!bytes || bytes <= 0) return ''
+  return (bytes / (1024 * 1024)).toFixed(0) + ' МБ'
 }
 
 export const PacksPage: React.FC<PacksPageProps> = ({
   state,
   progress,
   onSelectPack,
-  onInstall,
-  onUpdateAndLaunch,
-  onLaunch,
-  onDelete,
+  onInstallPack,
+  onDeletePack,
 }) => {
-  const { manifest, installed, settings, runningPackId } = state
+  const { settings, manifest, installed, runningPackId } = state
   const mcVersion = manifest?.mcVersion || '26.4'
-  const [modsModalPack, setModsModalPack] = useState<{ id: string; title: string } | null>(null)
+  const [modsPackId, setModsPackId] = useState<string | null>(null)
   const [mods, setMods] = useState<ModItem[]>([])
-  const [modsLoading, setModsLoading] = useState(false)
-  const [modQuery, setModQuery] = useState('')
-  const [modFilter, setModFilter] = useState<'all' | 'on' | 'off'>('all')
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!modsModalPack && !confirmDeleteId) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (modsModalPack) setModsModalPack(null)
-        else if (confirmDeleteId) setConfirmDeleteId(null)
-      }
+  const openMods = async (packId: string) => {
+    if (modsPackId === packId) {
+      setModsPackId(null)
+      return
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [modsModalPack, confirmDeleteId])
-
-  const openMods = async (id: string, title: string) => {
-    setModsModalPack({ id, title })
-    setModQuery('')
-    setModFilter('all')
-    setModsLoading(true)
-    try {
-      const list = await window.maybeland.packListMods(id)
-      setMods(list)
-    } finally {
-      setModsLoading(false)
-    }
+    const list = await window.maybeland.packListMods(packId)
+    setMods(list)
+    setModsPackId(packId)
   }
 
-  const toggleMod = async (fileName: string) => {
-    if (!modsModalPack) return
-    const next = await window.maybeland.packToggleMod(modsModalPack.id, fileName)
-    setMods(next)
+  const toggleMod = async (packId: string, fileName: string) => {
+    const updated = await window.maybeland.packToggleMod(packId, fileName)
+    setMods(updated)
   }
+
+  const sitePacks = manifest?.packs || []
+  const builtinPacks = [
+    { id: 'fabric-26.4', title: 'Fabric ' + mcVersion, desc: 'Чистый клиент с Fabric Loader.', loader: 'FABRIC' },
+    { id: 'vanilla-26.4', title: 'Ванилла ' + mcVersion, desc: 'Стандартный клиент без модов.', loader: 'VANILLA' },
+  ]
 
   const isBusy =
     progress !== null &&
@@ -73,394 +55,181 @@ export const PacksPage: React.FC<PacksPageProps> = ({
     progress.stage !== 'error' &&
     progress.stage !== 'running'
 
-  const enabledCount = mods.filter((m) => m.enabled).length
-  const filteredMods = mods.filter((m) => {
-    if (modFilter === 'on' && !m.enabled) return false
-    if (modFilter === 'off' && m.enabled) return false
-    if (modQuery.trim() && !m.fileName.toLowerCase().includes(modQuery.trim().toLowerCase())) {
-      return false
-    }
-    return true
-  })
-
-  const builtins = [
-    {
-      id: 'fabric-26.4',
-      title: 'Fabric ' + mcVersion + ' (чистый)',
-      loader: 'FABRIC',
-      desc: 'Базовый клиент с Fabric Loader для собственных модов.',
-      supportsMods: true,
-    },
-    {
-      id: 'vanilla-26.4',
-      title: 'Ванилла ' + mcVersion,
-      loader: 'VANILLA',
-      desc: 'Оригинальный клиент Minecraft без загрузчика модов.',
-      supportsMods: false,
-    },
-  ]
-
   return (
-    <div className="stack" style={{ gap: 22 }}>
-      <div className="ml-page-head" style={{ marginBottom: 0 }}>
+    <div className="ml-page">
+      <div className="ml-page-head">
         <h1 className="ml-page-title">Сборки</h1>
-        <span className="ml-chip accent">MC {mcVersion}</span>
+        <span className="ml-pill ml-mono">MC {mcVersion}</span>
       </div>
 
-      {progress && progress.stage !== 'idle' && progress.stage !== 'running' && (
-        <div className="ml-launch-hero" style={{ padding: '12px 16px', gap: 8 }} role="status" aria-live="polite">
-          <div className="row between" style={{ fontSize: '0.82rem' }}>
-            <span>{progress.message}</span>
-            {typeof progress.percent === 'number' && <span className="mono">{progress.percent}%</span>}
-          </div>
-          <div className="ml-progress-track">
-            <div
-              className={'ml-progress-fill' + (progress.stage === 'error' ? ' error' : '')}
-              style={{ width: (progress.percent ?? 100) + '%' }}
-            />
-          </div>
-        </div>
-      )}
+      <div className="ml-packs-grid">
+        {sitePacks.map((pack) => {
+          const inst = installed[pack.id]
+          const file = pack.files?.[0]
+          const selected = settings.selectedPackId === pack.id
+          const needsUpdate = Boolean(inst && file?.sha256 && inst.sha256 !== file.sha256)
+          const installing = busyId === pack.id || (isBusy && progress?.packId === pack.id)
 
-      {(manifest?.packs || []).length > 0 ? (
-        <div className="ml-packs-grid">
-          {(manifest?.packs || []).map((pack) => {
-            const inst = installed[pack.id]
-            const mainFile = pack.files?.[0]
-            const needsUpdate = Boolean(inst && mainFile?.sha256 && inst.sha256 !== mainFile.sha256)
-            const selected = settings.selectedPackId === pack.id
-            const isDeleting = confirmDeleteId === pack.id
+          return (
+            <article key={pack.id} className={'ml-pack-card' + (selected ? ' selected' : '')}>
+              <div className="ml-pack-card-head">
+                <h2 className="ml-pack-card-title">{pack.title}</h2>
+                {selected && <span className="ml-pill live">Активна</span>}
+              </div>
 
-            return (
-              <div key={pack.id} className={'ml-pack-item' + (selected ? ' selected' : '')}>
-                {pack.image && (
-                  <div className="ml-pack-cover">
-                    <img
-                      src={pack.image}
-                      alt={pack.title}
-                      loading="lazy"
-                      onError={(e) => {
-                        const parent = e.currentTarget.parentElement
-                        if (parent) parent.style.display = 'none'
-                      }}
-                    />
-                  </div>
+              {pack.description && <p className="ml-pack-card-desc">{pack.description}</p>}
+
+              <div className="ml-pack-meta">
+                <span>{(file?.loader || 'fabric').toUpperCase()}</span>
+                {file?.size ? <span>· {fmtMb(file.size)}</span> : null}
+                <span>· {inst ? (needsUpdate ? 'Есть обновление' : 'Установлена') : 'Не установлена'}</span>
+              </div>
+
+              <div className="ml-pack-actions">
+                {!inst ? (
+                  <button
+                    type="button"
+                    className="ml-btn primary sm"
+                    disabled={installing}
+                    onClick={() => {
+                      setBusyId(pack.id)
+                      onInstallPack(pack.id)
+                      setTimeout(() => setBusyId(null), 1500)
+                    }}
+                  >
+                    <Download size={13} />
+                    <span>{installing ? 'Установка…' : 'Установить'}</span>
+                  </button>
+                ) : needsUpdate ? (
+                  <button
+                    type="button"
+                    className="ml-btn primary sm"
+                    disabled={installing}
+                    onClick={() => onInstallPack(pack.id)}
+                  >
+                    <RefreshCw size={13} />
+                    <span>Обновить</span>
+                  </button>
+                ) : selected ? null : (
+                  <button type="button" className="ml-btn sm" onClick={() => onSelectPack(pack.id)}>
+                    Выбрать
+                  </button>
                 )}
 
-                <div className="ml-pack-head">
-                  <h3 className="ml-pack-title">{pack.title}</h3>
-                  {needsUpdate ? (
-                    <span className="badge warn">Обновление</span>
-                  ) : inst ? (
-                    <span className="badge ok">Установлена</span>
-                  ) : (
-                    <span className="badge">Не установлена</span>
-                  )}
-                </div>
-
-                {pack.description && <p className="ml-pack-desc">{pack.description}</p>}
-
-                <div className="ml-chip-row">
-                  <span className="ml-chip accent">{(mainFile?.loader || 'fabric').toUpperCase()}</span>
-                  {mainFile?.size ? <span className="ml-chip">{formatSize(mainFile.size)}</span> : null}
-                  {inst?.sha256 && <span className="ml-chip">#{inst.sha256.slice(0, 7)}</span>}
-                  {selected && <span className="ml-chip live">Выбрана</span>}
-                </div>
-
-                <div className="ml-pack-actions">
-                  {inst ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn go sm"
-                        disabled={isBusy || runningPackId !== null}
-                        onClick={() => (needsUpdate ? onUpdateAndLaunch(pack.id) : onLaunch(pack.id))}
-                      >
-                        {needsUpdate ? <Download size={13} /> : <Play size={13} fill="currentColor" />}
-                        <span>{needsUpdate ? 'Обновить и играть' : 'Играть'}</span>
-                      </button>
-                      {!selected && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          disabled={runningPackId !== null}
-                          onClick={() => onSelectPack(pack.id)}
-                        >
-                          <span>Выбрать</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn sm"
-                        disabled={isBusy}
-                        onClick={() => onInstall(pack.id)}
-                        title={needsUpdate ? 'Установить обновление' : 'Проверить и переустановить файлы сборки'}
-                      >
-                        <RefreshCw size={13} />
-                        <span>{needsUpdate ? 'Обновить' : 'Переустановить'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={() => void openMods(pack.id, pack.title)}
-                        title="Управление модами"
-                      >
-                        <Sliders size={13} />
-                        <span>Моды</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={() => void window.maybeland.packOpenFolder(pack.id)}
-                        title="Открыть папку сборки"
-                        aria-label="Открыть папку сборки"
-                      >
-                        <FolderOpen size={13} />
-                      </button>
-                      {isDeleting ? (
-                        <div className="ml-confirm-inline">
-                          <button
-                            type="button"
-                            className="btn danger sm"
-                            disabled={runningPackId === pack.id}
-                            onClick={() => {
-                              setConfirmDeleteId(null)
-                              onDelete(pack.id)
-                            }}
-                          >
-                            Удалить?
-                          </button>
-                          <button
-                            type="button"
-                            className="btn sm"
-                            onClick={() => setConfirmDeleteId(null)}
-                          >
-                            Отмена
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn danger sm"
-                          disabled={runningPackId === pack.id}
-                          onClick={() => setConfirmDeleteId(pack.id)}
-                          title="Удалить сборку"
-                          aria-label="Удалить сборку"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn go sm"
-                      disabled={isBusy}
-                      onClick={() => onInstall(pack.id)}
-                    >
-                      <Download size={13} />
-                      <span>Установить</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <div className="dim" style={{ fontSize: '0.86rem' }}>
-          {state.siteOnline
-            ? 'Готовых сборок пока нет — используйте базовые профили ниже.'
-            : 'Нет связи с сайтом. Доступны установленные сборки и базовые профили.'}
-        </div>
-      )}
-
-      <section className="stack" style={{ gap: 12 }}>
-        <div className="ml-section-head">
-          <h2 className="ml-section-title">Базовые профили</h2>
-        </div>
-        <div className="ml-packs-grid">
-          {builtins.map((b) => {
-            const selected = settings.selectedPackId === b.id
-            return (
-              <div key={b.id} className={'ml-pack-item' + (selected ? ' selected' : '')}>
-                <div className="ml-pack-head">
-                  <h3 className="ml-pack-title">{b.title}</h3>
-                  <span className="badge">Встроенный</span>
-                </div>
-                <p className="ml-pack-desc">{b.desc}</p>
-                <div className="ml-chip-row">
-                  <span className="ml-chip accent">{b.loader}</span>
-                  {selected && <span className="ml-chip live">Выбрана</span>}
-                </div>
-                <div className="ml-pack-actions">
-                  <button
-                    type="button"
-                    className="btn go sm"
-                    disabled={isBusy || runningPackId !== null}
-                    onClick={() => onLaunch(b.id)}
-                  >
-                    <Play size={13} fill="currentColor" />
-                    <span>Играть</span>
+                {inst && (
+                  <button type="button" className="ml-btn sm" onClick={() => void openMods(pack.id)}>
+                    <SlidersHorizontal size={13} />
+                    <span>Моды</span>
                   </button>
-                  {!selected && (
-                    <button
-                      type="button"
-                      className="btn sm"
-                      disabled={runningPackId !== null}
-                      onClick={() => onSelectPack(b.id)}
-                    >
-                      <span>Выбрать</span>
-                    </button>
-                  )}
-                  {b.supportsMods && (
-                    <button
-                      type="button"
-                      className="btn sm"
-                      onClick={() => void openMods(b.id, b.title)}
-                    >
-                      <Sliders size={13} />
-                      <span>Моды</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn sm"
-                    onClick={() => void window.maybeland.packOpenFolder(b.id)}
-                    title="Открыть папку профиля"
-                    aria-label="Открыть папку профиля"
-                  >
-                    <FolderOpen size={13} />
-                    <span>Папка</span>
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </section>
+                )}
 
-      {modsModalPack && (
-        <div className="modal-backdrop" onClick={() => setModsModalPack(null)}>
-          <div
-            className="modal-box wide"
-            role="dialog"
-            aria-modal="true"
-            aria-label={'Моды — ' + modsModalPack.title}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="row between" style={{ gap: 10 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1rem' }}>Моды — {modsModalPack.title}</h3>
-                <div className="mono dim" style={{ fontSize: '0.74rem', marginTop: 2 }}>
-                  Включено {enabledCount} из {mods.length}
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+                  {inst && (
+                    <button
+                      type="button"
+                      className="ml-icon-btn"
+                      title="Открыть папку"
+                      onClick={() => void window.maybeland.packOpenFolder(pack.id)}
+                    >
+                      <FolderOpen size={14} />
+                    </button>
+                  )}
+                  {inst && runningPackId !== pack.id && (
+                    <button
+                      type="button"
+                      className="ml-icon-btn danger"
+                      title="Удалить сборку"
+                      onClick={() => onDeletePack(pack.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
               </div>
-              <div className="row" style={{ gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => void window.maybeland.openModsFolder(modsModalPack.id)}
-                  title="Открыть папку mods"
-                >
-                  <FolderOpen size={13} />
-                  <span>Папка mods</span>
-                </button>
+
+              {modsPackId === pack.id && (
+                <div className="ml-mods-drawer">
+                  {mods.length === 0 ? (
+                    <div style={{ fontSize: 12, color: 'var(--ml-faint)' }}>Папка модов пуста.</div>
+                  ) : (
+                    mods.map((m) => (
+                      <label key={m.fileName} className="ml-mod-row" style={{ cursor: 'pointer' }}>
+                        <span className="ml-mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {m.fileName.replace(/\.disabled$/, '')}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={m.enabled}
+                          onChange={() => void toggleMod(pack.id, m.fileName)}
+                        />
+                      </label>
+                    ))
+                  )}
+                </div>
+              )}
+            </article>
+          )
+        })}
+
+        {builtinPacks.map((pack) => {
+          const selected = settings.selectedPackId === pack.id
+          return (
+            <article key={pack.id} className={'ml-pack-card' + (selected ? ' selected' : '')}>
+              <div className="ml-pack-card-head">
+                <h2 className="ml-pack-card-title">{pack.title}</h2>
+                {selected && <span className="ml-pill live">Активна</span>}
+              </div>
+              <p className="ml-pack-card-desc">{pack.desc}</p>
+              <div className="ml-pack-meta">
+                <span>{pack.loader}</span>
+                <span>· Встроенный профиль</span>
+              </div>
+              <div className="ml-pack-actions">
+                {selected ? null : (
+                  <button type="button" className="ml-btn sm" onClick={() => onSelectPack(pack.id)}>
+                    Выбрать
+                  </button>
+                )}
+                {pack.id === 'fabric-26.4' && (
+                  <button type="button" className="ml-btn sm" onClick={() => void openMods(pack.id)}>
+                    <SlidersHorizontal size={13} />
+                    <span>Моды</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="ml-icon-btn"
-                  onClick={() => setModsModalPack(null)}
-                  aria-label="Закрыть"
+                  style={{ marginLeft: 'auto' }}
+                  title="Открыть папку"
+                  onClick={() => void window.maybeland.packOpenFolder(pack.id)}
                 >
-                  <X size={15} />
+                  <FolderOpen size={14} />
                 </button>
               </div>
-            </div>
-
-            <div className="ml-modal-filters">
-              <div className="ml-search-input-wrap">
-                <Search size={13} />
-                <input
-                  className="ml-search-input"
-                  value={modQuery}
-                  onChange={(e) => setModQuery(e.target.value)}
-                  placeholder="Поиск модов…"
-                  spellCheck={false}
-                  autoFocus
-                />
-                {modQuery && (
-                  <button
-                    type="button"
-                    className="ml-icon-btn"
-                    onClick={() => setModQuery('')}
-                    aria-label="Очистить поиск"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-              <div className="ml-seg">
-                <button
-                  type="button"
-                  className={modFilter === 'all' ? 'active' : ''}
-                  onClick={() => setModFilter('all')}
-                >
-                  Все
-                </button>
-                <button
-                  type="button"
-                  className={modFilter === 'on' ? 'active' : ''}
-                  onClick={() => setModFilter('on')}
-                >
-                  Вкл
-                </button>
-                <button
-                  type="button"
-                  className={modFilter === 'off' ? 'active' : ''}
-                  onClick={() => setModFilter('off')}
-                >
-                  Выкл
-                </button>
-              </div>
-            </div>
-
-            <div className="ml-mods-list">
-              {modsLoading ? (
-                <div className="dim" style={{ fontSize: '0.84rem' }}>
-                  Загрузка списка модов…
+              {modsPackId === pack.id && (
+                <div className="ml-mods-drawer">
+                  {mods.length === 0 ? (
+                    <div style={{ fontSize: 12, color: 'var(--ml-faint)' }}>Папка модов пуста.</div>
+                  ) : (
+                    mods.map((m) => (
+                      <label key={m.fileName} className="ml-mod-row" style={{ cursor: 'pointer' }}>
+                        <span className="ml-mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {m.fileName.replace(/\.disabled$/, '')}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={m.enabled}
+                          onChange={() => void toggleMod(pack.id, m.fileName)}
+                        />
+                      </label>
+                    ))
+                  )}
                 </div>
-              ) : filteredMods.length === 0 ? (
-                <div className="dim" style={{ fontSize: '0.84rem' }}>
-                  {mods.length === 0
-                    ? 'В папке mods пока нет файлов (.jar).'
-                    : 'По фильтру ничего не найдено.'}
-                </div>
-              ) : (
-                filteredMods.map((mod) => (
-                  <label key={mod.fileName} className="ml-mod-row">
-                    <span className="ml-mod-info">
-                      <span className={'ml-mod-name' + (mod.enabled ? '' : ' off')}>
-                        {mod.fileName.replace(/\.disabled$/, '')}
-                      </span>
-                      <span className="mono dim" style={{ fontSize: '0.7rem' }}>
-                        {formatSize(mod.size)}
-                      </span>
-                    </span>
-                    <span className="ml-switch">
-                      <input
-                        type="checkbox"
-                        checked={mod.enabled}
-                        onChange={() => void toggleMod(mod.fileName)}
-                      />
-                      <span className="ml-switch-track" />
-                    </span>
-                  </label>
-                ))
               )}
-            </div>
-          </div>
-        </div>
-      )}
+            </article>
+          )
+        })}
+      </div>
     </div>
   )
 }

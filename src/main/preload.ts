@@ -13,6 +13,7 @@ export interface MaybeLandBridge {
   onNavigate: (cb: (route: string) => void) => () => void
   getUpdateState: () => Promise<UpdateState>
   checkUpdates: () => Promise<UpdateState>
+  downloadUpdate: () => Promise<UpdateState>
   installUpdate: () => Promise<void>
   onUpdateStatus: (cb: (st: UpdateState) => void) => () => void
   getState: () => Promise<LauncherState>
@@ -29,6 +30,8 @@ export interface MaybeLandBridge {
   siteVerify2fa: (ticket: string, code: string) => Promise<{ ok: boolean; state?: LauncherState; error?: string }>
   sitePasskeyLogin: () => Promise<{ ok: boolean; state?: LauncherState; cancelled?: boolean; error?: string }>
   sitePasskeyRegister: (keyName?: string) => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>
+  siteBrowserSso: () => Promise<{ ok: boolean; state?: LauncherState; cancelled?: boolean; error?: string }>
+  siteCancelBrowserSso: () => Promise<void>
   siteLogout: () => Promise<LauncherState>
   msStartDeviceCode: () => Promise<{ ok: boolean; prompt?: DeviceCodePrompt; error?: string }>
   msCancelDeviceCode: () => Promise<void>
@@ -65,6 +68,8 @@ const bridge: MaybeLandBridge = {
   siteVerify2fa: (ticket, code) => ipcRenderer.invoke('site:2fa', ticket, code),
   sitePasskeyLogin: () => ipcRenderer.invoke('site:passkeyLogin'),
   sitePasskeyRegister: (keyName) => ipcRenderer.invoke('site:passkeyRegister', keyName),
+  siteBrowserSso: () => ipcRenderer.invoke('site:browserSso'),
+  siteCancelBrowserSso: () => ipcRenderer.invoke('site:cancelBrowserSso'),
   siteLogout: () => ipcRenderer.invoke('site:logout'),
   msStartDeviceCode: () => ipcRenderer.invoke('ms:startDeviceCode'),
   msCancelDeviceCode: () => ipcRenderer.invoke('ms:cancelDeviceCode'),
@@ -93,6 +98,7 @@ const bridge: MaybeLandBridge = {
   },
   getUpdateState: () => ipcRenderer.invoke('updater:getState'),
   checkUpdates: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
   installUpdate: () => ipcRenderer.invoke('updater:install'),
   onUpdateStatus: (cb: (st: UpdateState) => void) => {
     const h = (_e: Electron.IpcRendererEvent, st: UpdateState) => cb(st)

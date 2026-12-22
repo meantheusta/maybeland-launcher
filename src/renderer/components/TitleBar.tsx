@@ -2,62 +2,51 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Copy, Maximize2, Minus, Moon, RefreshCw, Sun, X } from 'lucide-react'
 import type { ServerStatus, ThemeMode } from '../../shared/types'
-import { SiteSearch } from '../../site/frame/SiteSearch'
 
 interface TitleBarProps {
-  theme: ThemeMode
   status: ServerStatus
-  siteOnline: boolean
-  onToggleTheme: () => void
-  refreshing?: boolean
+  theme: ThemeMode
+  refreshing: boolean
   onRefresh: () => void
+  onToggleTheme: () => void
 }
 
 export const TitleBar: React.FC<TitleBarProps> = ({
-  theme,
   status,
-  siteOnline,
-  onToggleTheme,
+  theme,
   refreshing,
   onRefresh,
+  onToggleTheme,
 }) => {
   const [copied, setCopied] = useState(false)
 
   const copyAddr = () => {
-    void navigator.clipboard.writeText(status.serverAddress || 'maybe-land.ru')
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    const addr = status.serverAddress || 'maybe-land.ru'
+    void navigator.clipboard?.writeText(addr).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    })
   }
 
   return (
     <header className="ml-titlebar">
-      <div className="ml-titlebar-left">
-        <Link to="/play" className="ml-brand ml-no-drag">
-          <img src="/logo.svg" alt="MaybeLand" />
-          <span>
-            Maybe<span className="ml-brand-accent">Land</span>
-          </span>
+      <div className="ml-tb-left ml-no-drag">
+        <Link to="/play" className="ml-brand">
+          <img src="/icon.png" alt="" className="ml-brand-icon" />
+          <span>MaybeLand</span>
         </Link>
 
-        <div className="ml-server-chip ml-no-drag">
-          <div
-            className="ml-server-chip-status"
-            title={siteOnline && status.online ? 'Сервер онлайн' + (typeof status.tps === 'number' ? ' · ' + status.tps.toFixed(1) + ' TPS' : '') : siteOnline ? 'Игровой сервер недоступен' : 'Автономный режим'}
-          >
-            <span className={'ml-status-dot ' + (siteOnline && status.online ? 'on' : '')} />
-            {siteOnline ? (
-              <span>
-                <strong>{status.onlineCount}</strong>
-                {status.maxPlayers ? '/' + status.maxPlayers : ''}
-              </span>
-            ) : (
-              <span>Оффлайн</span>
-            )}
-          </div>
-
+        <div className="ml-tb-status">
+          <span className="ml-tb-online" title={status.online ? 'Сервер онлайн' : 'Сервер недоступен'}>
+            <span className={'ml-dot' + (status.online ? ' on' : '')} />
+            <span>
+              {status.online ? status.onlineCount : 0}
+              {status.maxPlayers ? '/' + status.maxPlayers : ''}
+            </span>
+          </span>
           <button
             type="button"
-            className={'ml-addr-btn' + (copied ? ' copied' : '')}
+            className={'ml-tb-addr' + (copied ? ' copied' : '')}
             onClick={copyAddr}
             title="Копировать адрес сервера"
           >
@@ -67,26 +56,26 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         </div>
       </div>
 
-      <div className="ml-titlebar-right ml-no-drag">
-        <SiteSearch />
+      <div className="ml-tb-right ml-no-drag">
         <button
           type="button"
-          className="ml-tb-icon-btn"
+          className="ml-tb-btn"
           onClick={onRefresh}
-          title="Обновить данные"
-          aria-label="Обновить данные"
+          title="Обновить статус"
+          aria-label="Обновить статус"
         >
           <RefreshCw size={14} className={refreshing ? 'ml-spin' : ''} />
         </button>
         <button
           type="button"
-          className="ml-tb-icon-btn"
+          className="ml-tb-btn"
           onClick={onToggleTheme}
-          title="Сменить тему"
+          title={theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
           aria-label="Сменить тему"
         >
           {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
         </button>
+
         <div className="ml-win-controls">
           <button
             type="button"

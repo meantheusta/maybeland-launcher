@@ -46,3 +46,4 @@ jobs:
         with:
           files: |
             release/*.AppImage
+            release/latest-linux.yml

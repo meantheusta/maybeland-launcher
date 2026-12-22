@@ -302,3 +302,43 @@ export async function launchMinecraftProcess(params: LaunchGameParams): Promise<
 
   return proc
 }
+
+export interface LauncherAuthBridgePayload {
+  token: string
+  nickname: string
+  apiBaseUrl: string
+  siteUrl?: string
+}
+
+export function writeLauncherAuthBridge(
+  instanceDir: string,
+  payload: LauncherAuthBridgePayload | null
+): string | null {
+  const configDir = path.join(instanceDir, 'config')
+  const authFile = path.join(configDir, 'maybeland-launcher-auth.json')
+  if (!payload || !payload.token) {
+    try {
+      if (fs.existsSync(authFile)) fs.unlinkSync(authFile)
+    } catch {}
+    return null
+  }
+  fs.mkdirSync(configDir, { recursive: true })
+  const baseUrl = (payload.apiBaseUrl || payload.siteUrl || 'https://maybe-land.ru').replace(/\/+$/, '')
+  const tmpFile = authFile + '.tmp-' + process.pid
+  const content = JSON.stringify(
+    {
+      token: payload.token,
+      nickname: payload.nickname,
+      apiBaseUrl: baseUrl,
+      siteUrl: baseUrl,
+      issuedAt: Date.now(),
+    },
+    null,
+    2
+  )
+  fs.writeFileSync(tmpFile, content, { encoding: 'utf8', mode: 0o600 })
+  try { fs.chmodSync(tmpFile, 0o600) } catch {}
+  fs.renameSync(tmpFile, authFile)
+  try { fs.chmodSync(authFile, 0o600) } catch {}
+  return authFile
+}

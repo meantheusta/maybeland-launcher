@@ -1,470 +1,291 @@
 import React, { useState } from 'react'
-import { Check, Copy, FolderOpen, Lock, RefreshCw, RotateCcw } from 'lucide-react'
+import { Check, Copy, FolderOpen, RefreshCw, Search, Terminal } from 'lucide-react'
 import type { LauncherSettings, LauncherState, UpdateState } from '../../shared/types'
 
 interface SettingsPageProps {
   state: LauncherState
-  onSave: (patch: Partial<LauncherSettings>) => void
-  onDetectJava: () => void
+  updateState: UpdateState | null
+  onSaveSettings: (patch: Partial<LauncherSettings>) => void
   onOpenMsLogin: () => void
   onMsLogout: () => void
+  onOpenConsole: () => void
   onCopyDiagnostics: () => Promise<boolean>
-  updateState?: UpdateState | null
-  onCheckUpdates?: () => void
-  onInstallUpdate?: () => void
+  onCheckUpdates: () => void
+  onOpenUpdateModal: () => void
 }
 
 const RAM_PRESETS = [2048, 4096, 6144, 8192, 12288]
-const RES_PRESETS = [
-  { label: '1280×720', w: 1280, h: 720 },
-  { label: '1600×900', w: 1600, h: 900 },
-  { label: '1920×1080', w: 1920, h: 1080 },
-  { label: '2560×1440', w: 2560, h: 1440 },
-]
-const JVM_PRESETS = [
+const JVM_PRESETS: { label: string; args: string }[] = [
   { label: 'Стандарт', args: '' },
-  { label: 'G1GC', args: '-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20' },
+  { label: 'G1GC', args: '-XX:+UseG1GC -XX:MaxGCPauseMillis=50' },
   { label: 'ZGC', args: '-XX:+UseZGC -XX:+ZGenerational' },
 ]
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   state,
-  onSave,
-  onDetectJava,
+  updateState,
+  onSaveSettings,
   onOpenMsLogin,
   onMsLogout,
+  onOpenConsole,
   onCopyDiagnostics,
-  updateState,
   onCheckUpdates,
-  onInstallUpdate,
+  onOpenUpdateModal,
 }) => {
-  const { settings, systemMemoryMb, detectedJava, dataDir, msAccount, siteUser, manifest } = state
-  const maxAllowed = Math.max(2048, Math.min(32768, Math.floor((systemMemoryMb * 0.85) / 512) * 512))
-  const safeThreshold = Math.round(systemMemoryMb * 0.78)
-  const requiredJava = manifest?.javaVersion || 25
-  const lockedNick = siteUser?.nickname?.trim() || ''
+  const { settings, systemMemoryMb, detectedJava, siteUser, msAccount } = state
+  const maxAllowedRam = Math.min(16384, Math.max(4096, Math.floor(systemMemoryMb * 0.75 / 512) * 512))
+  const ramPct = Math.round((settings.maxMemoryMb / Math.max(1024, systemMemoryMb)) * 100)
   const [diagCopied, setDiagCopied] = useState(false)
-  const [detectingJava, setDetectingJava] = useState(false)
+  const [detecting, setDetecting] = useState(false)
 
-  const handleDetectJava = () => {
-    setDetectingJava(true)
-    onDetectJava()
-    window.setTimeout(() => setDetectingJava(false), 600)
-  }
-
-  const handleRamChange = (nextMax: number) => {
-    const clampedMax = Math.max(1024, Math.min(maxAllowed, nextMax))
-    const nextMin = Math.min(settings.minMemoryMb, clampedMax)
-    onSave({ maxMemoryMb: clampedMax, minMemoryMb: nextMin })
+  const detectJava = async () => {
+    setDetecting(true)
+    const found = await window.maybeland.detectJava()
+    setDetecting(false)
+    if (found?.path) onSaveSettings({ javaPath: found.path })
   }
 
   const pickJava = async () => {
     const picked = await window.maybeland.pickJavaPath()
-    if (picked) {
-      onSave({ javaPath: picked })
-      window.setTimeout(() => onDetectJava(), 150)
-    }
+    if (picked) onSaveSettings({ javaPath: picked })
   }
-
-  const handleCopyDiag = async () => {
-    const ok = await onCopyDiagnostics()
-    if (ok) {
-      setDiagCopied(true)
-      window.setTimeout(() => setDiagCopied(false), 1800)
-    }
-  }
-
-  const ramPct = Math.min(100, Math.round((settings.maxMemoryMb / Math.max(systemMemoryMb, 1024)) * 100))
-  const javaOk = Boolean(detectedJava && detectedJava.major >= requiredJava)
 
   return (
-    <div className="ml-settings-wrap">
-      <div className="ml-page-head" style={{ marginBottom: 4 }}>
+    <div className="ml-page">
+      <div className="ml-page-head">
         <h1 className="ml-page-title">Настройки</h1>
+        <span className="ml-mono" style={{ fontSize: 12.5, color: 'var(--ml-faint)' }}>
+          v{updateState?.currentVersion || '1.3.3'}
+        </span>
       </div>
 
-      <section className="ml-settings-group">
-        <div className="ml-settings-group-head">
-          <h2>Аккаунт и вход</h2>
-        </div>
-
-        <div className="ml-settings-row">
-          <div>
-            <div className="ml-settings-label">Режим запуска</div>
+      <div className="ml-settings-stack">
+        {/* RAM */}
+        <section className="ml-setting-section">
+          <div className="ml-setting-label">
+            <h3>Оперативная память</h3>
+            <p>Выделяется под игровой процесс Minecraft.</p>
           </div>
-          <div className="ml-seg">
-            <button
-              type="button"
-              className={settings.authMode === 'offline' ? 'active' : ''}
-              onClick={() => onSave({ authMode: 'offline' })}
-            >
-              Оффлайн
-            </button>
-            <button
-              type="button"
-              className={settings.authMode === 'online' ? 'active' : ''}
-              onClick={() => onSave({ authMode: 'online' })}
-            >
-              Microsoft
-            </button>
-          </div>
-        </div>
-
-        {settings.authMode === 'offline' ? (
-          <div className="ml-settings-row">
-            <div>
-              <div className="ml-settings-label">Игровой ник</div>
-              {lockedNick ? (
-                <div className="ml-settings-hint">Привязан к аккаунту MaybeLand</div>
-              ) : (
-                <div className="ml-settings-hint">Латиница, цифры и _ (3–16 символов)</div>
-              )}
+          <div className="ml-setting-body">
+            <div className="ml-ram-head">
+              <span className="ml-ram-val">{(settings.maxMemoryMb / 1024).toFixed(settings.maxMemoryMb % 1024 === 0 ? 0 : 1)} ГБ</span>
+              <span className="ml-mono" style={{ fontSize: 12, color: 'var(--ml-muted)' }}>
+                {settings.maxMemoryMb} / {systemMemoryMb} МБ ({ramPct}%)
+              </span>
             </div>
-            {lockedNick ? (
-              <div className="ml-nick-locked" style={{ width: 220 }} title="Привязан к аккаунту MaybeLand">
-                <span className="ml-nick-locked-text">{lockedNick}</span>
-                <Lock size={12} />
-              </div>
-            ) : (
-              <div className="stack" style={{ gap: 4, alignItems: 'flex-end' }}>
-                <input
-                  className={
-                    'input mono' +
-                    (settings.offlineNickname && !/^[A-Za-z0-9_]{3,16}$/.test(settings.offlineNickname)
-                      ? ' invalid'
-                      : '')
-                  }
-                  style={{ width: 220 }}
-                  value={settings.offlineNickname}
-                  onChange={(e) => onSave({ offlineNickname: e.target.value })}
-                  maxLength={16}
-                  spellCheck={false}
-                  placeholder="Player…"
-                  aria-label="Игровой ник"
-                  aria-invalid={Boolean(
-                    settings.offlineNickname && !/^[A-Za-z0-9_]{3,16}$/.test(settings.offlineNickname)
-                  )}
-                />
-                {settings.offlineNickname && !/^[A-Za-z0-9_]{3,16}$/.test(settings.offlineNickname) && (
-                  <span className="ml-field-error" role="alert">
-                    Только A–Z, 0–9 и _ (от 3 символов)
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="ml-settings-row">
-            <div>
-              <div className="ml-settings-label">Профиль Microsoft</div>
-              <div className="ml-settings-hint">
-                {msAccount ? msAccount.name + ' (' + msAccount.uuid.slice(0, 8) + '…)' : 'Не подключён'}
-              </div>
+            <input
+              type="range"
+              className="ml-slider"
+              min={1536}
+              max={maxAllowedRam}
+              step={512}
+              value={Math.min(maxAllowedRam, settings.maxMemoryMb)}
+              onChange={(e) => onSaveSettings({ maxMemoryMb: Number(e.target.value) })}
+            />
+            <div className="ml-preset-row">
+              {RAM_PRESETS.filter((v) => v <= maxAllowedRam).map((mb) => (
+                <button
+                  key={mb}
+                  type="button"
+                  className={'ml-btn sm' + (settings.maxMemoryMb === mb ? ' selected' : '')}
+                  onClick={() => onSaveSettings({ maxMemoryMb: mb })}
+                >
+                  {mb / 1024} ГБ
+                </button>
+              ))}
             </div>
-            {msAccount ? (
-              <button type="button" className="btn danger sm" onClick={onMsLogout}>
-                Отвязать
+          </div>
+        </section>
+
+        {/* Java & Diagnostics */}
+        <section className="ml-setting-section">
+          <div className="ml-setting-label">
+            <h3>Java и файлы</h3>
+            <p>Путь к среде запуска, папка сборок и консоль логов.</p>
+          </div>
+          <div className="ml-setting-body">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className={'ml-pill' + (detectedJava ? ' live' : '')}>
+                <span className={'ml-dot' + (detectedJava ? ' on' : '')} />
+                <span className="ml-mono">
+                  {detectedJava ? 'Java ' + detectedJava.major + ' · Готова' : 'Автоустановка Java 21'}
+                </span>
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="ml-input ml-mono"
+                style={{ flex: 1, fontSize: 12.5 }}
+                value={settings.javaPath}
+                placeholder="Автовыбор встроенной Java 21"
+                onChange={(e) => onSaveSettings({ javaPath: e.target.value })}
+              />
+              <button type="button" className="ml-btn" onClick={() => void pickJava()}>
+                Выбрать
               </button>
+              <button type="button" className="ml-btn" disabled={detecting} onClick={() => void detectJava()}>
+                <Search size={14} />
+                <span>Найти</span>
+              </button>
+            </div>
+            <div className="ml-preset-row">
+              <button type="button" className="ml-btn sm" onClick={() => void window.maybeland.openDataDir()}>
+                <FolderOpen size={13} />
+                <span>Папка данных</span>
+              </button>
+              <button type="button" className="ml-btn sm" onClick={onOpenConsole}>
+                <Terminal size={13} />
+                <span>Консоль игры</span>
+              </button>
+              <button
+                type="button"
+                className="ml-btn sm"
+                onClick={() => {
+                  void onCopyDiagnostics().then((ok) => {
+                    if (ok) {
+                      setDiagCopied(true)
+                      setTimeout(() => setDiagCopied(false), 1800)
+                    }
+                  })
+                }}
+              >
+                {diagCopied ? <Check size={13} /> : <Copy size={13} />}
+                <span>{diagCopied ? 'Скопировано' : 'Диагностика'}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Minecraft Account Mode */}
+        <section className="ml-setting-section">
+          <div className="ml-setting-label">
+            <h3>Аккаунт Minecraft</h3>
+            <p>Оффлайн-ник привязывается к аккаунту MaybeLand.</p>
+          </div>
+          <div className="ml-setting-body">
+            <div className="ml-seg" style={{ alignSelf: 'flex-start' }}>
+              <button
+                type="button"
+                className={'ml-seg-btn' + (settings.authMode === 'offline' ? ' active' : '')}
+                onClick={() => onSaveSettings({ authMode: 'offline' })}
+              >
+                Оффлайн
+              </button>
+              <button
+                type="button"
+                className={'ml-seg-btn' + (settings.authMode === 'online' ? ' active' : '')}
+                onClick={() => onSaveSettings({ authMode: 'online' })}
+              >
+                Microsoft
+              </button>
+            </div>
+
+            {settings.authMode === 'offline' ? (
+              siteUser ? (
+                <div style={{ fontSize: 13, color: 'var(--ml-muted)' }}>
+                  Игровой ник: <strong style={{ color: 'var(--ml-text)' }}>{siteUser.nickname}</strong> (из аккаунта MaybeLand)
+                </div>
+              ) : (
+                <input
+                  className="ml-input"
+                  style={{ maxWidth: 260 }}
+                  maxLength={16}
+                  value={settings.offlineNickname}
+                  placeholder="Игровой никнейм"
+                  onChange={(e) => onSaveSettings({ offlineNickname: e.target.value })}
+                />
+              )
+            ) : msAccount ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>{msAccount.name}</span>
+                <button type="button" className="ml-btn sm danger" onClick={onMsLogout}>
+                  Выйти из Microsoft
+                </button>
+              </div>
             ) : (
-              <button type="button" className="btn go sm" onClick={onOpenMsLogin}>
+              <button type="button" className="ml-btn" style={{ alignSelf: 'flex-start' }} onClick={onOpenMsLogin}>
                 Войти через Microsoft
               </button>
             )}
           </div>
-        )}
-      </section>
+        </section>
 
-      <section className="ml-settings-group">
-        <div className="ml-settings-group-head">
-          <h2>Память</h2>
-          <span className="mono dim" style={{ fontSize: '0.78rem' }}>
-            {settings.maxMemoryMb} / {systemMemoryMb} МБ ({ramPct}%)
-          </span>
-        </div>
-
-        <div className="ml-settings-row col">
-          <div className="ml-ram-bar" aria-hidden="true">
-            <div
-              className={'ml-ram-bar-fill' + (settings.maxMemoryMb > safeThreshold ? ' warn' : '')}
-              style={{ width: ramPct + '%' }}
-            />
+        {/* Window & JVM */}
+        <section className="ml-setting-section">
+          <div className="ml-setting-label">
+            <h3>Окно и JVM</h3>
+            <p>Разрешение экрана и сборщик мусора.</p>
           </div>
-          <input
-            type="range"
-            className="ml-range"
-            min={1024}
-            max={maxAllowed}
-            step={512}
-            value={Math.min(settings.maxMemoryMb, maxAllowed)}
-            onChange={(e) => handleRamChange(Number(e.target.value))}
-            aria-label="Выделенная оперативная память"
-          />
-          <div className="ml-preset-row">
-            {RAM_PRESETS.filter((p) => p <= maxAllowed).map((preset) => (
+          <div className="ml-setting-body">
+            <div className="ml-preset-row">
               <button
-                key={preset}
                 type="button"
-                className={'ml-preset-btn' + (settings.maxMemoryMb === preset ? ' active' : '')}
-                onClick={() => handleRamChange(preset)}
+                className={'ml-btn sm' + (!settings.fullscreen && settings.width === 1280 ? ' selected' : '')}
+                onClick={() => onSaveSettings({ fullscreen: false, width: 1280, height: 720 })}
               >
-                {preset / 1024} ГБ
-              </button>
-            ))}
-          </div>
-          {settings.maxMemoryMb > safeThreshold && (
-            <div className="ml-settings-warn">
-              Выделено более 78% всей памяти — системе может не хватить ОЗУ при сворачивании игры.
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="ml-settings-group">
-        <div className="ml-settings-group-head">
-          <h2>Java и запуск</h2>
-          {detectedJava ? (
-            <span className={'badge ' + (javaOk ? 'ok' : 'warn')}>
-              Java {detectedJava.major} {javaOk ? '· готова' : '· нужна ' + requiredJava + '+'}
-            </span>
-          ) : (
-            <span className="badge">Автоустановка Java {requiredJava}</span>
-          )}
-        </div>
-
-        <div className="ml-settings-row col">
-          <div className="row between" style={{ width: '100%' }}>
-            <div className="ml-settings-label">Путь к Java</div>
-            <div className="row" style={{ gap: 6 }}>
-              <button type="button" className="btn sm" onClick={() => void pickJava()}>
-                <FolderOpen size={13} />
-                <span>Выбрать…</span>
+                1280×720
               </button>
               <button
                 type="button"
-                className="btn sm"
-                disabled={detectingJava}
-                onClick={handleDetectJava}
+                className={'ml-btn sm' + (!settings.fullscreen && settings.width === 1920 ? ' selected' : '')}
+                onClick={() => onSaveSettings({ fullscreen: false, width: 1920, height: 1080 })}
               >
-                <RefreshCw size={13} className={detectingJava ? 'ml-spin' : ''} />
-                <span>{detectingJava ? 'Поиск…' : 'Найти'}</span>
+                1920×1080
               </button>
-              {settings.javaPath && (
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => onSave({ javaPath: '' })}
-                  title="Сбросить на автоматический поиск"
-                >
-                  <RotateCcw size={13} />
-                </button>
-              )}
+              <button
+                type="button"
+                className={'ml-btn sm' + (settings.fullscreen ? ' selected' : '')}
+                onClick={() => onSaveSettings({ fullscreen: !settings.fullscreen })}
+              >
+                Полный экран
+              </button>
             </div>
-          </div>
-          <input
-            className="input mono"
-            style={{ width: '100%' }}
-            placeholder="Автоматически (Adoptium Temurin)…"
-            value={settings.javaPath}
-            onChange={(e) => onSave({ javaPath: e.target.value })}
-            spellCheck={false}
-          />
-          {detectedJava && (
-            <div className="ml-settings-hint mono" style={{ wordBreak: 'break-all' }}>
-              {detectedJava.version} · {detectedJava.path}
-            </div>
-          )}
-        </div>
-
-        <div className="ml-settings-row col">
-          <div className="row between" style={{ width: '100%' }}>
-            <div className="ml-settings-label">JVM-аргументы</div>
             <div className="ml-preset-row">
               {JVM_PRESETS.map((p) => (
                 <button
                   key={p.label}
                   type="button"
-                  className={'ml-preset-btn' + (settings.jvmArgs.trim() === p.args ? ' active' : '')}
-                  onClick={() => onSave({ jvmArgs: p.args })}
+                  className={'ml-btn sm' + (settings.jvmArgs.trim() === p.args ? ' selected' : '')}
+                  onClick={() => onSaveSettings({ jvmArgs: p.args })}
                 >
                   {p.label}
                 </button>
               ))}
             </div>
           </div>
-          <input
-            className="input mono"
-            style={{ width: '100%' }}
-            placeholder="-XX:+UseG1GC…"
-            value={settings.jvmArgs}
-            onChange={(e) => onSave({ jvmArgs: e.target.value })}
-            spellCheck={false}
-          />
-        </div>
-      </section>
+        </section>
 
-      <section className="ml-settings-group">
-        <div className="ml-settings-group-head">
-          <h2>Окно и интерфейс</h2>
-        </div>
-
-        <div className="ml-settings-row">
-          <div className="ml-settings-label">Полный экран</div>
-          <label className="ml-switch">
-            <input
-              type="checkbox"
-              checked={settings.fullscreen}
-              onChange={(e) => onSave({ fullscreen: e.target.checked })}
-            />
-            <span className="ml-switch-track" />
-          </label>
-        </div>
-
-        <div className={'ml-settings-row col' + (settings.fullscreen ? ' ml-dim-row' : '')}>
-          <div className="row between" style={{ width: '100%', gap: 12, flexWrap: 'wrap' }}>
-            <div className="ml-settings-label">Разрешение</div>
-            <div className="row" style={{ gap: 8 }}>
-              <input
-                className="input mono"
-                type="number"
-                min={640}
-                max={7680}
-                style={{ width: 96 }}
-                disabled={settings.fullscreen}
-                value={settings.width}
-                onChange={(e) => onSave({ width: Math.max(640, Number(e.target.value) || 1280) })}
-                aria-label="Ширина окна"
-              />
-              <span className="dim">×</span>
-              <input
-                className="input mono"
-                type="number"
-                min={480}
-                max={4320}
-                style={{ width: 96 }}
-                disabled={settings.fullscreen}
-                value={settings.height}
-                onChange={(e) => onSave({ height: Math.max(480, Number(e.target.value) || 720) })}
-                aria-label="Высота окна"
-              />
-            </div>
+        {/* Launcher Updates */}
+        <section className="ml-setting-section">
+          <div className="ml-setting-label">
+            <h3>Обновление лаунчера</h3>
+            <p>Текущая версия v{updateState?.currentVersion || '1.3.3'}.</p>
           </div>
-          <div className="ml-preset-row">
-            {RES_PRESETS.map((r) => (
+          <div className="ml-setting-body">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <button
-                key={r.label}
                 type="button"
-                disabled={settings.fullscreen}
-                className={
-                  'ml-preset-btn' +
-                  (settings.width === r.w && settings.height === r.h ? ' active' : '')
-                }
-                onClick={() => onSave({ width: r.w, height: r.h })}
+                className="ml-btn"
+                disabled={updateState?.status === 'checking'}
+                onClick={onCheckUpdates}
               >
-                {r.label}
+                <RefreshCw size={14} className={updateState?.status === 'checking' ? 'ml-spin' : ''} />
+                <span>{updateState?.status === 'checking' ? 'Проверка…' : 'Проверить обновления'}</span>
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="ml-settings-row">
-          <div className="ml-settings-label">Тема</div>
-          <div className="ml-seg">
-            <button
-              type="button"
-              className={settings.theme === 'dark' ? 'active' : ''}
-              onClick={() => onSave({ theme: 'dark' })}
-            >
-              Тёмная
-            </button>
-            <button
-              type="button"
-              className={settings.theme === 'light' ? 'active' : ''}
-              onClick={() => onSave({ theme: 'light' })}
-            >
-              Светлая
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="ml-settings-group">
-        <div className="ml-settings-group-head">
-          <h2>Лаунчер и диагностика</h2>
-          {updateState && (
-            <span className="mono dim" style={{ fontSize: '0.78rem' }}>
-              v{updateState.currentVersion}
-            </span>
-          )}
-        </div>
-
-        {updateState && (
-          <div className="ml-settings-row">
-            <div>
-              <div className="ml-settings-label">Обновления</div>
-              <div className="ml-settings-hint">
-                {updateState.status === 'checking' && 'Проверка…'}
-                {updateState.status === 'available' && 'Найдена v' + updateState.version}
-                {updateState.status === 'downloading' &&
-                  'Загрузка v' + updateState.version + ' (' + (updateState.percent || 0) + '%)'}
-                {updateState.status === 'downloaded' && 'Готова v' + updateState.version}
-                {updateState.status === 'not-available' && 'Последняя версия'}
-                {updateState.status === 'error' && (updateState.message || 'Ошибка проверки')}
-                {updateState.status === 'unsupported' && 'Установочная сборка для автообновления'}
-                {updateState.status === 'idle' && 'Готово к проверке'}
-              </div>
-            </div>
-            <div className="row" style={{ gap: 6 }}>
-              {updateState.status === 'downloaded' && onInstallUpdate ? (
-                <button type="button" className="btn go sm" onClick={onInstallUpdate}>
-                  Установить
+              {(updateState?.status === 'available' ||
+                updateState?.status === 'downloading' ||
+                updateState?.status === 'downloaded') && (
+                <button type="button" className="ml-btn primary" onClick={onOpenUpdateModal}>
+                  Открыть окно обновления
                 </button>
-              ) : (
-                onCheckUpdates && (
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={
-                      updateState.status === 'checking' || updateState.status === 'downloading'
-                    }
-                    onClick={onCheckUpdates}
-                  >
-                    <RefreshCw size={13} />
-                    <span>Проверить</span>
-                  </button>
-                )
+              )}
+              {updateState?.status === 'not-available' && (
+                <span style={{ fontSize: 13, color: 'var(--ml-muted)' }}>Установлена последняя версия.</span>
               )}
             </div>
           </div>
-        )}
-
-        <div className="ml-settings-row">
-          <div>
-            <div className="ml-settings-label">Отчёт для поддержки</div>
-            <div className="ml-settings-hint">Версия Java, ОЗУ, сборка и логи без токенов</div>
-          </div>
-          <button type="button" className="btn sm" onClick={() => void handleCopyDiag()}>
-            {diagCopied ? <Check size={13} /> : <Copy size={13} />}
-            <span>{diagCopied ? 'Скопировано' : 'Копировать отчёт'}</span>
-          </button>
-        </div>
-
-        <div className="ml-settings-row col">
-          <div className="row between" style={{ width: '100%' }}>
-            <div className="ml-settings-label">Папка данных</div>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => void window.maybeland.openDataDir()}
-            >
-              <FolderOpen size={13} />
-              <span>Открыть папку</span>
-            </button>
-          </div>
-          <div className="mono dim" style={{ fontSize: '0.76rem', wordBreak: 'break-all' }}>
-            {dataDir}
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   )
 }

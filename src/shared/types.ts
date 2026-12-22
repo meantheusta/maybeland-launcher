@@ -19,7 +19,7 @@ export interface SitePack {
   description: string
   image: string
   position: number
-  createdAt: number
+  createdAt: number | string
   files: PackFileEntry[]
 }
 
@@ -203,5 +203,11 @@ export interface UpdateState {
   currentVersion: string
   version?: string
   percent?: number
+  transferred?: number
+  total?: number
+  bytesPerSecond?: number
+  releaseNotes?: string
+  releaseDate?: string
+  differential?: boolean
   message?: string
 }

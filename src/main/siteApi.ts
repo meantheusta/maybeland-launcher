@@ -94,6 +94,19 @@ export class SiteApiClient {
     return { ok: false, error: 'Сервер не вернул токен сессии' }
   }
 
+  async exchangeClientSsoCode(
+    code: string
+  ): Promise<{ ok: true; user: SiteUser; token: string } | { ok: false; error: string }> {
+    const res = await this.request<{ ok?: boolean; user?: SiteUser; token?: string; error?: string }>(
+      '/api/auth/client-sso/exchange',
+      { method: 'POST', launcher: true, body: { code, client: 'launcher' } }
+    )
+    if (!res.ok || !res.data?.user || !res.data?.token) {
+      return { ok: false, error: res.error || 'Не удалось обменять код авторизации' }
+    }
+    return { ok: true, user: res.data.user, token: res.data.token }
+  }
+
   async verify2fa(ticket: string, code: string): Promise<SiteLoginResult> {
     const res = await this.request<{ user?: SiteUser; token?: string }>(
       '/api/session/2fa',

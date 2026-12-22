@@ -1,3 +1,4 @@
+import { Minus, X } from 'lucide-react'
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type {
@@ -50,9 +51,11 @@ const CorePage = lazy(() => import('../site/pages/Core').then((m) => ({ default:
 
 // Нативные разделы лаунчера
 import { MsLoginModal } from './components/LoginModal'
+import { UpdateModal } from './components/UpdateModal'
 import { Sidebar } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
 import { ConsolePage } from './pages/ConsolePage'
+import { LauncherLoginPage } from './pages/LauncherLoginPage'
 import { PacksPage } from './pages/PacksPage'
 import { PlayPage } from './pages/PlayPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -143,7 +146,10 @@ export const App: React.FC = () => {
   const [msModal, setMsModal] = useState(false)
   const [msPrompt, setMsPrompt] = useState<DeviceCodePrompt | null>(null)
   const [msError, setMsError] = useState('')
+  const [ssoBusy, setSsoBusy] = useState(false)
+  const [ssoError, setSsoError] = useState<string | null>(null)
   const [updateState, setUpdateState] = useState<UpdateState | null>(null)
+  const [updateModalOpen, setUpdateModalOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [bannerDiagCopied, setBannerDiagCopied] = useState(false)
   const [runningStartedAt, setRunningStartedAt] = useState<number | null>(null)
@@ -169,7 +175,14 @@ export const App: React.FC = () => {
         setMsError(res.error || 'Ошибка входа в Microsoft')
       }
     })
-    const offUpd = window.maybeland.onUpdateStatus((u) => setUpdateState(u))
+    const offUpd = window.maybeland.onUpdateStatus((u) => {
+      setUpdateState((prev) => {
+        if ((u.status === 'available' || u.status === 'downloaded') && prev?.status !== u.status) {
+          setUpdateModalOpen(true)
+        }
+        return u
+      })
+    })
     const offNav = window.maybeland.onNavigate((route) => {
       if (route && route.startsWith('/')) navigate(route)
     })
@@ -309,6 +322,31 @@ export const App: React.FC = () => {
     }
   }, [logs])
 
+  const handleBrowserSso = useCallback(async (): Promise<boolean> => {
+    setSsoBusy(true)
+    setSsoError(null)
+    try {
+      const res = await window.maybeland.siteBrowserSso()
+      if (res.ok) {
+        if (res.state) setState(res.state)
+        await session.refresh()
+        return true
+      }
+      if (!res.cancelled && res.error) setSsoError(res.error)
+      return false
+    } catch (err) {
+      setSsoError(err instanceof Error ? err.message : 'Не удалось войти через сайт')
+      return false
+    } finally {
+      setSsoBusy(false)
+    }
+  }, [session])
+
+  const handleCancelBrowserSso = useCallback(() => {
+    void window.maybeland.siteCancelBrowserSso()
+    setSsoBusy(false)
+  }, [])
+
   const handleSiteLogout = useCallback(async () => {
     await window.maybeland.siteLogout()
     await session.refresh()
@@ -336,9 +374,45 @@ export const App: React.FC = () => {
   }, [handleRefreshAll])
 
   if (!state) {
+    const splashVersion = updateState?.currentVersion || '1.3.3'
     return (
-      <div className="ml-app" style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <Loading>Загрузка MaybeLand Launcher…</Loading>
+      <div className="ml-splash" role="status" aria-live="polite">
+        <header className="ml-splash-bar-top">
+          <span className="ml-splash-ver mono">v{splashVersion}</span>
+          <div className="ml-win-controls ml-no-drag">
+            <button
+              type="button"
+              className="ml-win-btn"
+              onClick={() => void window.maybeland?.windowMinimize?.()}
+              aria-label="Свернуть"
+              title="Свернуть"
+            >
+              <Minus size={14} />
+            </button>
+            <button
+              type="button"
+              className="ml-win-btn close"
+              onClick={() => void window.maybeland?.windowClose?.()}
+              aria-label="Закрыть"
+              title="Закрыть"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </header>
+        <div className="ml-splash-glow" aria-hidden="true" />
+        <div className="ml-splash-card">
+          <div className="ml-splash-mark">
+            <img src="/logo.svg" alt="MaybeLand" />
+          </div>
+          <div className="ml-splash-brand">
+            Maybe<span>Land</span>
+          </div>
+          <div className="ml-splash-sub">Подготовка лаунчера…</div>
+          <div className="ml-splash-bar" aria-hidden="true">
+            <div className="ml-splash-bar-fill" />
+          </div>
+        </div>
       </div>
     )
   }
@@ -351,11 +425,10 @@ export const App: React.FC = () => {
 
   return (
     <InitialData.Provider value={null}>
-      <div className="ml-app">
+      <div className="ml-shell">
         <TitleBar
           theme={state.settings.theme}
           status={state.status}
-          siteOnline={state.siteOnline}
           onToggleTheme={() =>
             saveSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' })
           }
@@ -366,17 +439,11 @@ export const App: React.FC = () => {
         <div className="ml-body">
           <Sidebar
             state={state}
-            progress={progress}
-            onLaunch={(packId) => void handleLaunch(packId)}
-            onUpdateAndLaunch={(packId) => void handleUpdateAndLaunch(packId)}
-            onKill={() => void window.maybeland.gameKill()}
-            onAuthMode={(mode: AuthMode) => saveSettings({ authMode: mode })}
-            onOfflineNick={(offlineNickname: string) => saveSettings({ offlineNickname })}
-            onOpenMsLogin={() => void openMsLogin()}
-            onMsLogout={() => void window.maybeland.msLogout()}
+            ssoBusy={ssoBusy}
+            onBrowserSso={() => void handleBrowserSso()}
             onSiteLogout={() => void handleSiteLogout()}
             updateState={updateState}
-            onInstallUpdate={() => void window.maybeland.installUpdate()}
+            onOpenUpdateModal={() => setUpdateModalOpen(true)}
           />
 
           <main className={'ml-main' + (isWideRoute ? ' flush' : '')}>
@@ -427,13 +494,14 @@ export const App: React.FC = () => {
                       state={state}
                       progress={progress}
                       runningStartedAt={runningStartedAt}
+                      ssoBusy={ssoBusy}
                       onSelectPack={(selectedPackId) => saveSettings({ selectedPackId })}
                       onLaunch={(packId) => void handleLaunch(packId)}
                       onUpdateAndLaunch={(packId) => void handleUpdateAndLaunch(packId)}
                       onKill={() => void window.maybeland.gameKill()}
-                      onOpenPacks={() => navigate('/packs')}
                       onOpenConsole={() => navigate('/console')}
-                      onOpenSiteLogin={() => navigate('/login')}
+                      onBrowserSso={() => void handleBrowserSso()}
+                      onCancelBrowserSso={handleCancelBrowserSso}
                       onCopyDiagnostics={handleCopyDiagnostics}
                       onDismissCrash={() => {
                         setErrorBanner(null)
@@ -449,10 +517,8 @@ export const App: React.FC = () => {
                       state={state}
                       progress={progress}
                       onSelectPack={(selectedPackId) => saveSettings({ selectedPackId })}
-                      onInstall={handleInstallPack}
-                      onUpdateAndLaunch={(packId) => void handleUpdateAndLaunch(packId)}
-                      onDelete={async (packId) => { await window.maybeland.packDelete(packId) }}
-                      onLaunch={(packId) => void handleLaunch(packId)}
+                      onInstallPack={(packId) => void handleInstallPack(packId)}
+                      onDeletePack={(packId) => void window.maybeland.packDelete(packId)}
                     />
                   }
                 />
@@ -473,14 +539,14 @@ export const App: React.FC = () => {
                   element={
                     <SettingsPage
                       state={state}
-                      onSave={saveSettings}
-                      onDetectJava={() => void window.maybeland.detectJava()}
+                      updateState={updateState}
+                      onSaveSettings={saveSettings}
                       onOpenMsLogin={() => void openMsLogin()}
                       onMsLogout={() => void window.maybeland.msLogout()}
+                      onOpenConsole={() => navigate('/console')}
                       onCopyDiagnostics={handleCopyDiagnostics}
-                      updateState={updateState}
                       onCheckUpdates={() => void window.maybeland.checkUpdates().then((u) => setUpdateState(u))}
-                      onInstallUpdate={() => void window.maybeland.installUpdate()}
+                      onOpenUpdateModal={() => setUpdateModalOpen(true)}
                     />
                   }
                 />
@@ -525,7 +591,34 @@ export const App: React.FC = () => {
                 <Route path="market/:id/edit" element={<Gate level="approved"><MarketEditPage /></Gate>} />
 
                 {/* Вход, заявка, профиль, безопасность */}
-                <Route path="login" element={<LoginPage />} />
+                <Route
+                  path="login"
+                  element={
+                    <LauncherLoginPage
+                      ssoBusy={ssoBusy}
+                      ssoError={ssoError}
+                      onBrowserSso={handleBrowserSso}
+                      onCancelBrowserSso={handleCancelBrowserSso}
+                      onPasswordLogin={async (nickname, password) => {
+                        const res = await window.maybeland.siteLogin(nickname, password)
+                        if (res.ok) {
+                          setState(res.state)
+                          await session.refresh()
+                          return { ok: true }
+                        }
+                        return res
+                      }}
+                      onVerify2fa={async (ticket, code) => {
+                        const res = await window.maybeland.siteVerify2fa(ticket, code)
+                        if (res.ok && res.state) {
+                          setState(res.state)
+                          await session.refresh()
+                        }
+                        return res
+                      }}
+                    />
+                  }
+                />
                 <Route path="apply" element={<ApplyPage />} />
                 <Route path="profile" element={<Gate level="approved"><ProfilePage /></Gate>} />
                 <Route path="security" element={<Gate><SecurityPage /></Gate>} />
@@ -575,6 +668,26 @@ export const App: React.FC = () => {
             onClose={closeMsLogin}
           />
         )}
+
+        {updateModalOpen &&
+          updateState &&
+          (updateState.status === 'available' ||
+            updateState.status === 'downloading' ||
+            updateState.status === 'downloaded' ||
+            updateState.status === 'error') && (
+            <UpdateModal
+              updateState={updateState}
+              onDownload={() => void window.maybeland.downloadUpdate().then((u) => setUpdateState(u))}
+              onInstall={() => void window.maybeland.installUpdate()}
+              onRetry={() => {
+                const req = updateState.version
+                  ? window.maybeland.downloadUpdate()
+                  : window.maybeland.checkUpdates()
+                void req.then((u) => setUpdateState(u))
+              }}
+              onClose={() => setUpdateModalOpen(false)}
+            />
+          )}
       </div>
     </InitialData.Provider>
   )

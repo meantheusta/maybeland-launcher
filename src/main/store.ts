@@ -174,7 +174,30 @@ export class LauncherStore {
   }
 
   getInstanceDir(packId: string): string {
-    const safe = packId.replace(/[^a-zA-Z0-9._-]/g, '_')
-    return path.join(this.instancesDir, safe)
+    if (typeof packId !== 'string') {
+      throw new Error('Некорректный идентификатор сборки')
+    }
+    const trimmed = packId.trim()
+    if (
+      !trimmed ||
+      trimmed === '.' ||
+      trimmed === '..' ||
+      trimmed.includes("/") ||
+      trimmed.includes(String.fromCharCode(92)) ||
+      trimmed.includes(String.fromCharCode(0)) ||
+      trimmed.includes('..')
+    ) {
+      throw new Error('Недопустимый идентификатор сборки: ' + packId)
+    }
+    const safe = trimmed.replace(/[^a-zA-Z0-9._-]/g, '_')
+    if (!safe || safe === '.' || safe === '..') {
+      throw new Error('Недопустимый идентификатор сборки: ' + packId)
+    }
+    const base = path.resolve(this.instancesDir)
+    const resolved = path.resolve(base, safe)
+    if (resolved === base || !resolved.startsWith(base + path.sep)) {
+      throw new Error('Выход за пределы каталога сборок: ' + packId)
+    }
+    return resolved
   }
 }

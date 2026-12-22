@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { ExternalLink, Maximize2 } from 'lucide-react'
-import { useApi, useLive, useTitle } from '../lib/state'
+import { useApi, useLive, useSession, useTitle } from '../lib/state'
 import { ErrorNote, Loading } from '../ui/kit'
 import { ClaimPanel } from '../regions/ClaimPanel'
 
@@ -29,6 +29,7 @@ export function MapPage() {
   const [searchParams] = useSearchParams()
   const { data, error } = useApi('/map')
   const { online } = useLive()
+  const { isApproved } = useSession()
 
   const targetParam = searchParams.get('target') || ''
   const iframeSrc = useMemo(() => {
@@ -64,7 +65,7 @@ export function MapPage() {
   return (
     <div className="ml-map-page">
       <header className="ml-map-toolbar">
-        <div className="row" style={{ gap: 10 }}>
+        <div className="ml-map-toolbar-left">
           <h1 className="ml-map-title">Карта мира</h1>
           <span className="ml-map-live">
             <span className={dotClass} />
@@ -77,7 +78,7 @@ export function MapPage() {
           )}
         </div>
         {live && (
-          <div className="row" style={{ gap: 6 }}>
+          <div className="ml-map-toolbar-actions">
             <button type="button" className="btn sm" onClick={openFullscreen}>
               <Maximize2 size={13} />
               <span>На весь экран</span>
@@ -109,7 +110,7 @@ export function MapPage() {
         </div>
       )}
 
-      {live ? (
+      {live && isApproved ? (
         <div className="ml-map-claims">
           <ClaimPanel viewerUrl={data.viewerUrl} frameRef={frame} />
         </div>

@@ -29,9 +29,10 @@ import {
   packLoaderFor,
   toggleInstanceMod,
 } from './instances'
-import { launchMinecraftProcess } from './minecraft'
+import { launchMinecraftProcess, writeLauncherAuthBridge } from './minecraft'
 import { openPasskeyLoginWindow, openPasskeyRegisterWindow } from './passkey'
 import { SiteApiClient } from './siteApi'
+import { BrowserSsoFlow } from './browserSso'
 import { LauncherStore } from './store'
 import { LauncherUpdater } from './updater'
 
@@ -87,10 +88,12 @@ let updater: LauncherUpdater
 let activeProc: ChildProcess | null = null
 let runningPackId: string | null = null
 let isLaunching = false
+const installingPacks = new Set<string>()
 let userKilled = false
 let lastCrash: CrashInfo | null = null
 let recentLogTail: string[] = []
 let msAuthAbort: AbortController | null = null
+const browserSso = new BrowserSsoFlow()
 let siteOnline = false
 let detectedJava: DetectedJava | null = null
 
@@ -492,6 +495,34 @@ function registerIpc(): void {
     })
   })
 
+  ipcMain.handle('site:browserSso', async () => {
+    const res = await browserSso.start({
+      siteUrl: getSiteOrigin(),
+      openExternal: (url) => shell.openExternal(url),
+      exchangeCode: (code) => siteApi.exchangeClientSsoCode(code),
+    })
+    if (!res.ok) {
+      return { ok: false, cancelled: res.cancelled, error: res.error }
+    }
+    store.saveSecrets({ siteToken: res.token })
+    store.saveCache({ siteUser: res.user })
+    if (res.user?.nickname) {
+      store.saveSettings({ offlineNickname: res.user.nickname })
+    }
+    await refreshSiteData()
+    const state = buildState()
+    sendToRenderer('launcher:state', state)
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.focus()
+    }
+    return { ok: true, state }
+  })
+
+  ipcMain.handle('site:cancelBrowserSso', () => {
+    browserSso.cancel()
+  })
+
   ipcMain.handle('site:logout', async () => {
     const token = store.getSecrets().siteToken || ''
     await siteApi.logout(token)
@@ -545,10 +576,17 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('pack:install', async (_e, packId: string) => {
+    if (runningPackId === packId) {
+      return { ok: false, error: 'Сначала закройте запущенную игру' }
+    }
+    if (installingPacks.has(packId)) {
+      return { ok: false, error: 'Сборка уже устанавливается' }
+    }
     const manifest = store.getCache().manifest
     const pack = manifest?.packs.find((p) => p.id === packId)
     if (!pack) return { ok: false, error: 'Сборка не найдена в манифесте' }
     const settings = store.getSettings()
+    installingPacks.add(packId)
     try {
       await installSitePack(
         store,
@@ -566,11 +604,14 @@ function registerIpc(): void {
       const msg = humanizeLauncherError(err)
       sendToRenderer('launcher:progress', { stage: 'error', packId, message: msg })
       return { ok: false, error: msg }
+    } finally {
+      installingPacks.delete(packId)
     }
   })
 
   ipcMain.handle('pack:delete', (_e, packId: string) => {
     if (runningPackId === packId) throw new Error('Сначала закройте запущенную игру')
+    if (installingPacks.has(packId)) throw new Error('Нельзя удалить сборку во время установки')
     deleteInstance(store, packId)
     const state = buildState()
     sendToRenderer('launcher:state', state)
@@ -588,6 +629,8 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('pack:toggleMod', (_e, packId: string, fileName: string) => {
+    if (runningPackId === packId) throw new Error('Нельзя менять моды запущенной сборки')
+    if (installingPacks.has(packId)) throw new Error('Нельзя менять моды во время установки сборки')
     return toggleInstanceMod(store.getInstanceDir(packId), fileName)
   })
 
@@ -713,6 +756,12 @@ function registerIpc(): void {
 
       const loader = installed?.loader || packLoaderFor(packId, sitePack)
       const instanceDir = store.getInstanceDir(packId)
+      writeLauncherAuthBridge(
+        instanceDir,
+        secrets.siteToken && cache.siteUser?.nickname
+          ? { token: secrets.siteToken, nickname: cache.siteUser.nickname, apiBaseUrl: settings.siteUrl }
+          : null
+      )
       runningPackId = packId
       store.saveSettings({ selectedPackId: packId })
       sendToRenderer('launcher:state', buildState())
@@ -798,6 +847,7 @@ function registerIpc(): void {
   ipcMain.handle('window:close', () => mainWindow?.close())
   ipcMain.handle('updater:getState', () => updater?.getState() || { status: 'unsupported', currentVersion: app.getVersion() })
   ipcMain.handle('updater:check', () => updater ? updater.checkForUpdates(false) : { status: 'unsupported', currentVersion: app.getVersion() })
+  ipcMain.handle('updater:download', () => updater ? updater.downloadUpdate() : { status: 'unsupported', currentVersion: app.getVersion() })
   ipcMain.handle('updater:install', () => { updater?.installNow() })
 }
 
@@ -838,8 +888,14 @@ app.whenReady().then(async () => {
   })
 })
 
+app.on('before-quit', () => {
+  browserSso.cancel()
+  updater?.dispose()
+})
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
+    updater?.dispose()
     siteApi?.stopLiveStream()
     app.quit()
   }
