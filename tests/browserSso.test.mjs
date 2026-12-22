@@ -49,7 +49,7 @@ test('writeLauncherAuthFile writes 0600 auth file for mod and cleans up on null'
     assert.equal(raw.token, 'tok-abc-123')
     assert.equal(raw.nickname, 'meanwhile')
     assert.equal(raw.siteUrl, 'https://maybe-land.ru')
-    assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+    if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600)
 
     writeLauncherAuthFile(tmp, null)
     assert.equal(fs.existsSync(file), false)
