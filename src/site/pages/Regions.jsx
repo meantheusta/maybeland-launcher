@@ -43,7 +43,7 @@ const blocks = (value) => Math.round(Number(value) || 0).toLocaleString('ru-RU')
 
 const canEdit = (region) => region.status === 'approved' || region.status === 'pending'
 
-/** Личный стол приватов. Заявки рисуются на карте, здесь — учёт и ответы. */
+/** Личный стол регионов. Заявки рисуются на карте, здесь — учёт и ответы. */
 export function RegionsPage() {
   useTitle('Регионы')
   return <RegionsDesk />
@@ -69,7 +69,7 @@ function RegionsDesk() {
       {!list.data ? (list.error ? null : <Loading />) : (
         <div className="region-desk">
           <section className="panel flush">
-            <h2 className="title">Мои приваты<span className="aside">{regions.length}</span></h2>
+            <h2 className="title">Мои регионы<span className="aside">{regions.length}</span></h2>
             <div className="body">
               {regions.length ? (
                 <RegionTable regions={regions} selected={selected} onSelect={setSelected} />
